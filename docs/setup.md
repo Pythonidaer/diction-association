@@ -1,0 +1,57 @@
+# Setup
+
+## Requirements
+
+- Node.js 20+
+- Python 3.9+
+- PostgreSQL 16 (Docker Compose provided; Neon for hosted)
+
+## Local application
+
+```bash
+cp .env.example .env
+docker compose up -d
+npm install
+npm run db:generate
+npm run db:migrate
+npm run dev
+```
+
+Open http://localhost:3000
+
+## Pipeline
+
+See `import-process.md`.
+
+## Fixture smoke import (no full dataset download)
+
+After Postgres is up and migrated:
+
+```bash
+cd pipeline && source .venv/bin/activate
+python -m sources.load_fixtures
+```
+
+This loads only synthetic test fixtures labeled as such. It is not SWOW-EN18 or the full dictionary.
+
+## Hosted deployment (blocked until credentials)
+
+### Neon
+
+Provide:
+
+- `DATABASE_URL` (pooled)
+- `DIRECT_URL` (direct)
+
+Then run migrations against Neon and set the same vars on Vercel.
+
+### Vercel
+
+Suggested project settings for this monorepo:
+
+- Root Directory: repository root
+- Install Command: `npm install`
+- Build Command: `npm run build`
+- Output: Next.js default from `apps/web` workspace build
+
+Inject `DATABASE_URL`, `DIRECT_URL`, and `NEXT_PUBLIC_APP_URL`. Do not claim deploy success until this is completed with real credentials.

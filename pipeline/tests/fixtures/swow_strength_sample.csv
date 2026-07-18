@@ -1,0 +1,7 @@
+cue	response	R123	N	R123.Strength
+party	celebration	42	300	0.14
+party	fun	30	300	0.1
+party	birthday	18	300	0.06
+able	capable	25	300	0.0833333333
+able	#	5	300	0.0166666667
+missing		1	300	0.0033333333

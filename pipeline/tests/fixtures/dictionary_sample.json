@@ -1,0 +1,43 @@
+[
+  {
+    "word": "able",
+    "pronunciation": { "primary": "AY-buhl", "alternatives": [] },
+    "parts_of_speech": ["adjective"],
+    "meanings": {
+      "adjective": [
+        {
+          "definition": "Having the power, skill, or means to do something.",
+          "example": "She is able to solve complex problems.",
+          "synonyms": ["capable", "competent"]
+        },
+        {
+          "definition": "Skillful or talented.",
+          "synonyms": ["skilled"]
+        }
+      ]
+    },
+    "etymology": "From Middle English."
+  },
+  {
+    "word": "party",
+    "pronunciation": { "primary": "PAR-tee" },
+    "parts_of_speech": ["noun", "verb"],
+    "meanings": {
+      "noun": [
+        {
+          "definition": "A social gathering of invited guests.",
+          "example": "They threw a birthday party."
+        }
+      ],
+      "verb": [
+        {
+          "definition": "To attend or celebrate at a party."
+        }
+      ]
+    }
+  },
+  {
+    "word": "",
+    "meanings": {}
+  }
+]

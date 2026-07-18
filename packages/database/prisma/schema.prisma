@@ -1,0 +1,259 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum SourceType {
+  DICTIONARY
+  ASSOCIATION
+  PRONUNCIATION
+  FREQUENCY
+  ETYMOLOGY
+  KNOWLEDGE_GRAPH
+  OTHER
+}
+
+enum ContentOrigin {
+  HUMAN_CURATED
+  HUMAN_ELICITED
+  AI_GENERATED
+  STATISTICALLY_DERIVED
+  MIXED
+  UNKNOWN
+}
+
+enum EditorialStatus {
+  PROTOTYPE
+  AUTHORITATIVE
+  EXPERIMENTAL
+  DEPRECATED
+  UNKNOWN
+}
+
+enum ImportStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  PARTIAL
+}
+
+enum LexicalRelationType {
+  SYNONYM
+  ANTONYM
+  INFLECTION
+  DERIVED_FORM
+  BROADER
+  NARROWER
+}
+
+enum AssociationRelationType {
+  FREE_ASSOCIATION
+  CUE_RESPONSE
+  RESPONSE_CUE
+  TOPICAL
+  CO_OCCURRENCE
+  ENTITY_LINK
+  SEMANTIC_SIMILARITY
+}
+
+enum AssociationDirection {
+  CUE_TO_RESPONSE
+  RESPONSE_TO_CUE
+  UNDIRECTED
+}
+
+enum AttributeType {
+  SYLLABLE_COUNT
+  LEMMA
+  PRONUNCIATION
+  ETYMOLOGY
+  USAGE_NOTE
+  OTHER
+}
+
+model Source {
+  id              String          @id @default(cuid())
+  name            String
+  slug            String          @unique
+  sourceType      SourceType
+  homepageUrl     String?
+  repositoryUrl   String?
+  licenseName     String?
+  licenseUrl      String?
+  attributionText String?
+  contentOrigin   ContentOrigin
+  editorialStatus EditorialStatus @default(UNKNOWN)
+  notes           String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  importBatches         ImportBatch[]
+  senses                Sense[]
+  wordAttributes        WordAttribute[]
+  lexicalRelations      LexicalRelation[]
+  associationRelations  AssociationRelation[]
+}
+
+model ImportBatch {
+  id                   String       @id @default(cuid())
+  sourceId             String
+  startedAt            DateTime     @default(now())
+  completedAt          DateTime?
+  status               ImportStatus @default(PENDING)
+  sourceVersion        String?
+  sourceCommit         String?
+  sourceChecksum       String?
+  recordCountRead      Int          @default(0)
+  recordCountAccepted  Int          @default(0)
+  recordCountRejected  Int          @default(0)
+  recordCountCreated   Int          @default(0)
+  recordCountUpdated   Int          @default(0)
+  recordCountSkipped   Int          @default(0)
+  errorReportPath      String?
+  notes                String?
+
+  source               Source                @relation(fields: [sourceId], references: [id])
+  senses               Sense[]
+  wordAttributes       WordAttribute[]
+  lexicalRelations     LexicalRelation[]
+  associationRelations AssociationRelation[]
+
+  @@index([sourceId])
+}
+
+model Word {
+  id             String   @id @default(cuid())
+  normalizedText String   @unique
+  displayText    String
+  isMultiword    Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  senses                    Sense[]
+  attributes                WordAttribute[]
+  lexicalRelationsFrom      LexicalRelation[]     @relation("LexicalFrom")
+  lexicalRelationsTo        LexicalRelation[]     @relation("LexicalTo")
+  associationRelationsFrom  AssociationRelation[] @relation("AssociationFrom")
+  associationRelationsTo    AssociationRelation[] @relation("AssociationTo")
+
+  @@index([displayText])
+}
+
+model PartOfSpeech {
+  id          String  @id @default(cuid())
+  name        String  @unique
+  code        String  @unique
+  description String?
+
+  senses Sense[]
+}
+
+model Sense {
+  id                  String          @id @default(cuid())
+  wordId              String
+  partOfSpeechId      String?
+  definition          String
+  example             String?
+  sourceId            String
+  importBatchId       String
+  sourceRecordId      String?
+  sourceSenseId       String?
+  sourceOrder         Int             @default(0)
+  originalPartOfSpeech String?
+  editorialStatus     EditorialStatus @default(PROTOTYPE)
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  word         Word         @relation(fields: [wordId], references: [id])
+  partOfSpeech PartOfSpeech? @relation(fields: [partOfSpeechId], references: [id])
+  source       Source       @relation(fields: [sourceId], references: [id])
+  importBatch  ImportBatch  @relation(fields: [importBatchId], references: [id])
+
+  lexicalRelationsFrom LexicalRelation[] @relation("LexicalSenseFrom")
+  lexicalRelationsTo   LexicalRelation[] @relation("LexicalSenseTo")
+
+  @@unique([sourceId, sourceRecordId, sourceSenseId, sourceOrder])
+  @@index([wordId])
+  @@index([definition])
+  @@index([partOfSpeechId])
+}
+
+model WordAttribute {
+  id             String        @id @default(cuid())
+  wordId         String
+  attributeType  AttributeType
+  textValue      String?
+  numericValue   Float?
+  sourceId       String
+  importBatchId  String
+  sourceRecordId String?
+
+  word        Word        @relation(fields: [wordId], references: [id])
+  source      Source      @relation(fields: [sourceId], references: [id])
+  importBatch ImportBatch @relation(fields: [importBatchId], references: [id])
+
+  @@unique([wordId, attributeType, sourceId, sourceRecordId])
+  @@index([attributeType, numericValue])
+  @@index([attributeType, textValue])
+}
+
+model LexicalRelation {
+  id             String              @id @default(cuid())
+  sourceWordId   String
+  targetWordId   String
+  sourceSenseId  String?
+  targetSenseId  String?
+  relationType   LexicalRelationType
+  sourceId       String
+  importBatchId  String
+  sourceRecordId String?
+  weight         Float?
+  confidence     Float?
+  createdAt      DateTime            @default(now())
+
+  sourceWord  Word         @relation("LexicalFrom", fields: [sourceWordId], references: [id])
+  targetWord  Word         @relation("LexicalTo", fields: [targetWordId], references: [id])
+  sourceSense Sense?       @relation("LexicalSenseFrom", fields: [sourceSenseId], references: [id])
+  targetSense Sense?       @relation("LexicalSenseTo", fields: [targetSenseId], references: [id])
+  source      Source       @relation(fields: [sourceId], references: [id])
+  importBatch ImportBatch  @relation(fields: [importBatchId], references: [id])
+
+  @@unique([sourceId, sourceWordId, targetWordId, relationType, sourceRecordId])
+  @@index([sourceWordId, relationType])
+  @@index([targetWordId, relationType])
+}
+
+model AssociationRelation {
+  id                   String                   @id @default(cuid())
+  sourceWordId         String
+  targetWordId         String?
+  /// Normalized target text used for idempotent upserts (always set).
+  targetKey            String
+  unresolvedTargetText String?
+  relationType         AssociationRelationType
+  sourceId             String
+  importBatchId        String
+  sourceRecordId       String?
+  direction            AssociationDirection     @default(CUE_TO_RESPONSE)
+  weight               Float?
+  responseCount        Int?
+  rank                 Int?
+  confidence           Float?
+  createdAt            DateTime                 @default(now())
+
+  sourceWord  Word         @relation("AssociationFrom", fields: [sourceWordId], references: [id])
+  targetWord  Word?        @relation("AssociationTo", fields: [targetWordId], references: [id])
+  source      Source       @relation(fields: [sourceId], references: [id])
+  importBatch ImportBatch  @relation(fields: [importBatchId], references: [id])
+
+  @@unique([sourceId, sourceWordId, targetKey, relationType, direction])
+  @@index([sourceWordId])
+  @@index([targetWordId])
+  @@index([unresolvedTargetText])
+}

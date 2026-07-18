@@ -70,6 +70,29 @@ web_modules/
 .env.*
 !.env.example
 
+# Raw / processed data (SWOW must not be redistributed)
+data/raw/**
+!data/raw/.gitkeep
+data/processed/**
+!data/processed/.gitkeep
+data/reports/**
+!data/reports/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+pipeline/.venv/
+*.egg-info/
+pipeline/src/*.egg-info/
+diction_pipeline.egg-info/
+
+# Turbo / Next
+.turbo/
+
 # parcel-bundler cache (https://parceljs.org/)
 .cache
 .parcel-cache

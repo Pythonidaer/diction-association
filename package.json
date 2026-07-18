@@ -1,0 +1,21 @@
+{
+  "name": "diction-association",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @diction/web",
+    "build": "npm run build -w @diction/database && npm run build -w @diction/shared && npm run build -w @diction/web",
+    "lint": "npm run lint -w @diction/web",
+    "test": "npm run test -w @diction/web && npm run test -w @diction/database --if-present",
+    "db:generate": "npm run generate -w @diction/database",
+    "db:migrate": "npm run migrate -w @diction/database",
+    "db:push": "npm run push -w @diction/database",
+    "db:studio": "npm run studio -w @diction/database"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

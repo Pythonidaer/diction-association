@@ -1,0 +1,89 @@
+# Diction Association
+
+Source-traceable English dictionary and word-association platform.
+
+This is **not** an AI-generated dictionary product. The application never invents definitions, synonyms, antonyms, or associations with an LLM. Phase 1 imports:
+
+1. **another-open-dictionary** — AI-generated prototype definitions (DeepSeek-V3 upstream)
+2. **SWOW-EN18** (**S**mall **W**orld **o**f **W**ords, English 2018 release) — human-elicited free associations (CC BY-NC-ND 3.0)
+
+## Current imported counts
+
+| Dataset | Count | Notes |
+|---------|------:|-------|
+| Dictionary words | **24,761** | Headwords with at least one imported sense |
+| Associations | **183,240** | SWOW cue→response pairs (top 15 per cue; Neon free-tier size limit) |
+
+Total `Word` rows may be higher (~37k) because association responses and synonym targets create word records without dictionary senses.
+
+## Prototype limitations
+
+- Dictionary content is AI-generated and must be labeled as such
+- No antonyms, syllables, or lemmas in the prototype dictionary source
+- SWOW data cannot be redistributed or used commercially without permission
+- Full SWOW R123 strength file exceeds Neon free **512 MB**; import defaults to `--top-per-cue 15`
+- WordNet / wordset migration is documented but not implemented
+
+## Architecture
+
+- `apps/web` — Next.js App Router UI + API
+- `packages/database` — Prisma schema / client
+- `packages/shared` — shared enums/types
+- `pipeline/` — offline Python ETL
+- `docs/` — architecture, provenance, sources, setup
+
+See [docs/architecture.md](docs/architecture.md).
+
+## Quick start
+
+```bash
+cp .env.example .env
+docker compose up -d          # requires Docker
+npm install
+npm run db:generate
+npm run db:migrate
+npm run dev
+```
+
+Pipeline import:
+
+```bash
+cd pipeline
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+python -m sources.download all
+python -m sources.another_open_dictionary.cli
+python -m sources.swow_en18.cli
+```
+
+If SWOW auto-download fails, download **SWOW-EN18** from
+https://smallworldofwords.org/en/project/research and place
+`strength.SWOW-EN.R123.csv` in `data/raw/swow-en18/`.
+
+## Scripts
+
+| Command | Purpose |
+|---------|---------|
+| `npm run dev` | Start Next.js |
+| `npm run build` | Build packages + web |
+| `npm test` | Web unit tests |
+| `npm run db:migrate` | Prisma migrate |
+| `cd pipeline && pytest` | Pipeline tests |
+
+## Environment
+
+See `.env.example`:
+
+- `DATABASE_URL`
+- `DIRECT_URL`
+- `NEXT_PUBLIC_APP_URL`
+
+## Deployment
+
+Designed for **Vercel** + **Neon**. Provide Neon connection strings before migrate/deploy.
+
+## License
+
+Application code: MIT (see `LICENSE`).
+
+Upstream datasets retain their own licenses — especially SWOW-EN18 (CC BY-NC-ND 3.0). Raw SWOW files are not stored in git.
