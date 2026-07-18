@@ -1,4 +1,6 @@
 {
-  "installCommand": "npm install",
-  "buildCommand": "npm run build"
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "cd ../.. && npm install",
+  "buildCommand": "cd ../.. && npm run db:generate && npm run build -w @diction/web",
+  "framework": "nextjs"
 }

@@ -80,7 +80,13 @@ See `.env.example`:
 
 ## Deployment
 
-Designed for **Vercel** + **Neon**. Provide Neon connection strings before migrate/deploy.
+Designed for **Vercel** + **Neon**.
+
+Vercel settings that matter for this monorepo:
+
+- **Root Directory:** `apps/web`
+- Install / build commands come from `vercel.json` (they `cd` to the repo root so workspaces resolve)
+- Env vars: `DATABASE_URL`, `DIRECT_URL`, `NEXT_PUBLIC_APP_URL`
 
 ## License
 

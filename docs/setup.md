@@ -49,9 +49,10 @@ Then run migrations against Neon and set the same vars on Vercel.
 
 Suggested project settings for this monorepo:
 
-- Root Directory: repository root
-- Install Command: `npm install`
-- Build Command: `npm run build`
-- Output: Next.js default from `apps/web` workspace build
+- **Root Directory:** `apps/web`
+- Install / Build: use repo `vercel.json` (installs from monorepo root so `@diction/database` resolves)
+- Framework: Next.js
+
+If install runs only inside `apps/web` without the workspace root, you get `Module not found: Can't resolve '@diction/database'`.
 
 Inject `DATABASE_URL`, `DIRECT_URL`, and `NEXT_PUBLIC_APP_URL`. Do not claim deploy success until this is completed with real credentials.
