@@ -46,8 +46,10 @@ export default async function BrowsePage({
       <main className="site-main stack">
         <h1>Browse</h1>
         <p className="lede">
-          Browse imported words by letter, part of speech, source, or whether
-          association data is present.
+          Browse imported words by letter (prefix match — same as searching{" "}
+          <code>a*</code> on the homepage), part of speech, source, or whether
+          association data is present. Plain homepage search without{" "}
+          <code>*</code> matches a substring instead.
         </p>
 
         <nav className="letter-nav" aria-label="Browse by letter">

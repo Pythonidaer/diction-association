@@ -79,6 +79,61 @@ export function normalizePartOfSpeechCode(
   return POS_CODE_ALIASES[key] ?? key;
 }
 
+/**
+ * Expand simple wildcards in the main search box.
+ *
+ * - `a*`  → starts with "a" (same idea as Browse → letter A)
+ * - `*ing` → ends with "ing"
+ * - `*phon*` → contains "phon"
+ * - plain `a` → contains "a" (substring; not the same as Browse)
+ *
+ * Explicit startsWith / endsWith / contains query params still win when set.
+ */
+export function expandSearchQuery(raw: string | undefined): {
+  /** Plain query for association/definition modes when no wildcard was used */
+  q?: string;
+  startsWith?: string;
+  endsWith?: string;
+  contains?: string;
+  usedWildcard: boolean;
+} {
+  if (!raw?.trim()) {
+    return { usedWildcard: false };
+  }
+  const t = raw.trim().toLowerCase();
+  if (!t.includes("*")) {
+    return { q: t, usedWildcard: false };
+  }
+
+  // prefix*
+  if (/^[^*]+\*$/.test(t)) {
+    const prefix = t.slice(0, -1);
+    return prefix
+      ? { startsWith: prefix, usedWildcard: true }
+      : { usedWildcard: true };
+  }
+  // *suffix
+  if (/^\*[^*]+$/.test(t)) {
+    const suffix = t.slice(1);
+    return suffix
+      ? { endsWith: suffix, usedWildcard: true }
+      : { usedWildcard: true };
+  }
+  // *contains*
+  if (/^\*[^*]+\*$/.test(t)) {
+    const mid = t.slice(1, -1);
+    return mid
+      ? { contains: mid, usedWildcard: true }
+      : { usedWildcard: true };
+  }
+
+  // Unsupported mixed patterns → strip stars and treat as contains
+  const stripped = t.replace(/\*/g, "");
+  return stripped
+    ? { contains: stripped, usedWildcard: true }
+    : { usedWildcard: true };
+}
+
 export function parseSearchParams(
   input: Record<string, string | string[] | undefined>,
 ): SearchParams {
@@ -109,16 +164,23 @@ export function parseSearchParams(
     syllables = -1;
   }
 
+  const rawQ = get("q")?.trim() || undefined;
+  const expanded = expandSearchQuery(rawQ);
+  const explicitStarts = get("startsWith")?.trim() || undefined;
+  const explicitEnds = get("endsWith")?.trim() || undefined;
+  const explicitContains = get("contains")?.trim() || undefined;
+
   return {
-    q: get("q")?.trim() || undefined,
+    // Keep the raw box value (including `a*`) for form round-trip.
+    q: rawQ,
     mode: parseMode(get("mode")),
     partOfSpeech: normalizePartOfSpeechCode(get("partOfSpeech")),
     syllables,
     syllablesMin,
     syllablesMax,
-    startsWith: get("startsWith")?.trim() || undefined,
-    endsWith: get("endsWith")?.trim() || undefined,
-    contains: get("contains")?.trim() || undefined,
+    startsWith: explicitStarts || expanded.startsWith,
+    endsWith: explicitEnds || expanded.endsWith,
+    contains: explicitContains || expanded.contains,
     lemma: get("lemma")?.trim() || undefined,
     source: get("source")?.trim() || undefined,
     page: Number.isFinite(page) && page > 0 ? page : 1,
@@ -173,7 +235,9 @@ function spellingWhere(
   if (params.startsWith) filter.startsWith = params.startsWith.toLowerCase();
   if (params.endsWith) filter.endsWith = params.endsWith.toLowerCase();
   if (params.contains) filter.contains = params.contains.toLowerCase();
-  if (q) filter.contains = q;
+  // Plain q = substring. Wildcard q (e.g. a*) is already expanded into
+  // startsWith/endsWith/contains — do not also contains-match the raw "a*".
+  if (q && !q.includes("*")) filter.contains = q.toLowerCase();
   return Object.keys(filter).length ? filter : undefined;
 }
 
@@ -277,7 +341,15 @@ export async function searchWords(params: SearchParams): Promise<{
   const pageSize = params.pageSize ?? 20;
   const skip = (page - 1) * pageSize;
   const mode = params.mode ?? "WORD";
-  const q = params.q?.toLowerCase();
+  // Association / definition modes use a literal needle; strip wildcards if present.
+  const q = params.q?.includes("*")
+    ? (params.startsWith ||
+        params.endsWith ||
+        params.contains ||
+        params.q.replace(/\*/g, "") ||
+        undefined
+      )?.toLowerCase()
+    : params.q?.toLowerCase();
   const syllable = syllableAttributeFilter(params);
   const wordInclude = wordIncludeFor(params);
   const spelling = {

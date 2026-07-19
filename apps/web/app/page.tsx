@@ -4,9 +4,10 @@ import { SearchForm } from "@/components/SearchForm";
 
 const EXAMPLES = [
   { href: "/search?q=party&mode=WORD", label: "party (word)" },
+  { href: "/search?q=a*&mode=WORD", label: "a* (starts with a)" },
   { href: "/search?q=party&mode=ASSOCIATION", label: "party (associations)" },
   { href: "/search?q=able&mode=SYNONYM", label: "able (synonyms)" },
-  { href: "/search?startsWith=anti&mode=WORD", label: "starts with anti" },
+  { href: "/search?q=*ing&mode=WORD", label: "*ing (ends with)" },
 ];
 
 export default function HomePage() {

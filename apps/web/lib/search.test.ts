@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildWordWhere,
+  expandSearchQuery,
   hasSyllableConstraint,
   normalizePartOfSpeechCode,
   parseSearchParams,
@@ -143,6 +144,34 @@ describe("buildWordWhere composition", () => {
         attributeType: "SYLLABLE_COUNT",
         numericValue: { gte: 2, lte: 4 },
       },
+    });
+  });
+});
+
+describe("expandSearchQuery / wildcards", () => {
+  it("treats plain text as a non-wildcard query", () => {
+    expect(expandSearchQuery("a")).toEqual({ q: "a", usedWildcard: false });
+  });
+
+  it("expands prefix wildcard like Browse letter links", () => {
+    expect(expandSearchQuery("a*")).toEqual({
+      startsWith: "a",
+      usedWildcard: true,
+    });
+    const parsed = parseSearchParams({ q: "a*" });
+    expect(parsed.q).toBe("a*");
+    expect(parsed.startsWith).toBe("a");
+    expect(buildWordWhere(parsed).normalizedText).toEqual({ startsWith: "a" });
+  });
+
+  it("expands suffix and contains wildcards", () => {
+    expect(expandSearchQuery("*ing")).toEqual({
+      endsWith: "ing",
+      usedWildcard: true,
+    });
+    expect(expandSearchQuery("*phon*")).toEqual({
+      contains: "phon",
+      usedWildcard: true,
     });
   });
 });

@@ -31,7 +31,7 @@ export function SearchForm({
             name="q"
             type="search"
             defaultValue={defaults?.q ?? ""}
-            placeholder="Enter a word or phrase"
+            placeholder="party · a* (starts with a) · *ing · *phon*"
             autoComplete="off"
           />
         </label>
@@ -133,10 +133,12 @@ export function SearchForm({
         </p>
       ) : null}
       <p className="muted">
-        Syllable filters use CMUdict-derived counts (ARPAbet vowel nuclei) when
-        imported. A dictionary source filter selects senses; syllable facts may
-        still come from the separate cmudict pronunciation source. Unmatched
-        words have no syllable value — this app does not estimate them.
+        Spelling: plain text matches a <strong>substring</strong> (so{" "}
+        <code>a</code> finds any word containing “a”). Use a trailing{" "}
+        <code>*</code> for Browse-style prefixes — <code>a*</code> means starts
+        with “a”. Also <code>*ing</code> (ends with) and <code>*phon*</code>{" "}
+        (contains). Syllable filters use imported CMUdict / human-review counts
+        when present; unmatched words stay unavailable.
       </p>
       <div className="actions">
         <button type="submit">Search</button>

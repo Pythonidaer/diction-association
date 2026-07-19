@@ -15,6 +15,17 @@
 
 `startsWith`, `endsWith`, and `contains` are orthographic filters on `normalizedText`. They are **not** morphological prefix/suffix analyses.
 
+The main `q` box also accepts simple wildcards (WORD / spelling filters):
+
+| Query | Meaning |
+|-------|---------|
+| `party` | substring / contains (default) |
+| `a*` | starts with `a` — same idea as Browse → letter A |
+| `*ing` | ends with `ing` |
+| `*phon*` | contains `phon` |
+
+Browse letter links use prefix match only; they are not the same as typing a bare letter into Search.
+
 ## Syllable filters
 
 | Param | Behavior |
