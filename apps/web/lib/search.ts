@@ -45,6 +45,40 @@ function parseOptionalInt(raw: string | undefined): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
+/** Map common POS names/aliases to PartOfSpeech.code values used in the DB. */
+const POS_CODE_ALIASES: Record<string, string> = {
+  n: "n",
+  noun: "n",
+  v: "v",
+  verb: "v",
+  adj: "adj",
+  adjective: "adj",
+  adv: "adv",
+  adverb: "adv",
+  pron: "pron",
+  pronoun: "pron",
+  prep: "prep",
+  preposition: "prep",
+  conj: "conj",
+  conjunction: "conj",
+  interj: "interj",
+  interjection: "interj",
+  det: "det",
+  determiner: "det",
+  art: "art",
+  article: "art",
+  num: "num",
+  numeral: "num",
+};
+
+export function normalizePartOfSpeechCode(
+  raw: string | undefined,
+): string | undefined {
+  if (!raw?.trim()) return undefined;
+  const key = raw.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return POS_CODE_ALIASES[key] ?? key;
+}
+
 export function parseSearchParams(
   input: Record<string, string | string[] | undefined>,
 ): SearchParams {
@@ -78,7 +112,7 @@ export function parseSearchParams(
   return {
     q: get("q")?.trim() || undefined,
     mode: parseMode(get("mode")),
-    partOfSpeech: get("partOfSpeech")?.trim() || undefined,
+    partOfSpeech: normalizePartOfSpeechCode(get("partOfSpeech")),
     syllables,
     syllablesMin,
     syllablesMax,
@@ -192,29 +226,46 @@ function mapWordResult(
   const syllable = w.attributes?.find(
     (a) => a.attributeType === "SYLLABLE_COUNT" && a.numericValue != null,
   );
+  // Prefer the first included sense — callers should filter senses to the
+  // active POS/source so the snippet matches the search filters.
+  const sense = w.senses[0];
   return {
     word: w.displayText,
     normalizedText: w.normalizedText,
     matchType,
-    partOfSpeech: w.senses[0]?.partOfSpeech?.name ?? null,
-    shortDefinition: w.senses[0]?.definition ?? null,
-    sourceLabel: w.senses[0]?.source.name ?? null,
-    contentOrigin: w.senses[0]?.source.contentOrigin ?? null,
+    partOfSpeech: sense?.partOfSpeech?.name ?? null,
+    shortDefinition: sense?.definition ?? null,
+    sourceLabel: sense?.source.name ?? null,
+    contentOrigin: sense?.source.contentOrigin ?? null,
     syllableCount: syllable?.numericValue ?? null,
   };
 }
 
-const wordInclude = {
-  senses: {
-    take: 1,
-    include: { partOfSpeech: true, source: true },
-    orderBy: { sourceOrder: "asc" as const },
-  },
-  attributes: {
-    where: { attributeType: "SYLLABLE_COUNT" as const },
-    take: 8,
-  },
-};
+/**
+ * Include one sense for result snippets. When POS/source filters are active,
+ * only load a matching sense so we don't show a verb gloss for a noun filter.
+ */
+export function wordIncludeFor(params: Pick<SearchParams, "partOfSpeech" | "source">) {
+  const senseWhere: Prisma.SenseWhereInput = {};
+  if (params.partOfSpeech) {
+    senseWhere.partOfSpeech = { code: params.partOfSpeech };
+  }
+  if (params.source) {
+    senseWhere.source = { slug: params.source };
+  }
+  return {
+    senses: {
+      ...(Object.keys(senseWhere).length ? { where: senseWhere } : {}),
+      take: 1,
+      include: { partOfSpeech: true, source: true },
+      orderBy: { sourceOrder: "asc" as const },
+    },
+    attributes: {
+      where: { attributeType: "SYLLABLE_COUNT" as const },
+      take: 8,
+    },
+  };
+}
 
 export async function searchWords(params: SearchParams): Promise<{
   total: number;
@@ -228,6 +279,7 @@ export async function searchWords(params: SearchParams): Promise<{
   const mode = params.mode ?? "WORD";
   const q = params.q?.toLowerCase();
   const syllable = syllableAttributeFilter(params);
+  const wordInclude = wordIncludeFor(params);
   const spelling = {
     normalizedText: spellingWhere(
       { ...params, mode: "WORD" },

@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   buildWordWhere,
   hasSyllableConstraint,
+  normalizePartOfSpeechCode,
   parseSearchParams,
   syllableAttributeFilter,
+  wordIncludeFor,
 } from "./search";
 import {
   alternateSyllableCounts,
@@ -142,6 +144,30 @@ describe("buildWordWhere composition", () => {
         numericValue: { gte: 2, lte: 4 },
       },
     });
+  });
+});
+
+describe("normalizePartOfSpeechCode", () => {
+  it("maps names and codes", () => {
+    expect(normalizePartOfSpeechCode("n")).toBe("n");
+    expect(normalizePartOfSpeechCode("Noun")).toBe("n");
+    expect(normalizePartOfSpeechCode("verb")).toBe("v");
+    expect(normalizePartOfSpeechCode("ADJ")).toBe("adj");
+  });
+});
+
+describe("wordIncludeFor", () => {
+  it("filters included senses by POS so snippets match the filter", () => {
+    const include = wordIncludeFor({ partOfSpeech: "n" });
+    expect(include.senses.where).toEqual({
+      partOfSpeech: { code: "n" },
+    });
+    expect(include.senses.take).toBe(1);
+  });
+
+  it("loads any first sense when POS is unset", () => {
+    const include = wordIncludeFor({});
+    expect(include.senses.where).toBeUndefined();
   });
 });
 

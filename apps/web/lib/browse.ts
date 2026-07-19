@@ -1,5 +1,9 @@
 import { prisma } from "@diction/database";
-import { syllableAttributeFilter } from "./search";
+import {
+  normalizePartOfSpeechCode,
+  syllableAttributeFilter,
+  wordIncludeFor,
+} from "./search";
 
 export interface BrowseParams {
   letter?: string;
@@ -20,6 +24,7 @@ export async function browseWords(params: BrowseParams) {
       ? params.pageSize
       : 40;
   const skip = (page - 1) * pageSize;
+  const partOfSpeech = normalizePartOfSpeechCode(params.partOfSpeech);
 
   const where: Record<string, unknown> = {};
 
@@ -28,9 +33,9 @@ export async function browseWords(params: BrowseParams) {
       startsWith: params.letter.toLowerCase(),
     };
   }
-  if (params.partOfSpeech) {
+  if (partOfSpeech) {
     where.senses = {
-      some: { partOfSpeech: { code: params.partOfSpeech } },
+      some: { partOfSpeech: { code: partOfSpeech } },
     };
   }
   if (params.source) {
@@ -52,19 +57,16 @@ export async function browseWords(params: BrowseParams) {
     where.associationRelationsFrom = { none: {} };
   }
 
+  const include = wordIncludeFor({
+    partOfSpeech,
+    source: params.source,
+  });
+
   const [words, total] = await Promise.all([
     prisma.word.findMany({
       where,
       include: {
-        senses: {
-          take: 1,
-          include: { partOfSpeech: true, source: true },
-          orderBy: { sourceOrder: "asc" },
-        },
-        attributes: {
-          where: { attributeType: "SYLLABLE_COUNT" },
-          take: 4,
-        },
+        ...include,
         _count: { select: { associationRelationsFrom: true } },
       },
       orderBy: { normalizedText: "asc" },

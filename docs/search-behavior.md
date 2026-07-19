@@ -31,6 +31,10 @@ Syllable constraints **combine** with spelling filters, `partOfSpeech`, dictiona
 
 A `source` query param filters **dictionary senses** (or association source when `mode=ASSOCIATION`). Syllable facts may still originate from `cmudict`. The API does **not** require the same Source to provide both the definition and the syllable attribute.
 
+### Part-of-speech filter + result snippets
+
+`partOfSpeech` (codes like `n` / `v` / `adj`, or names like `noun`) requires the word to have **at least one matching sense**. Search/browse result cards then show a **matching** sense’s POS + definition — not an arbitrary first sense (so filtering `n` will not display a verb gloss for a noun/verb word like *ask*). The word detail page still lists every imported sense.
+
 ## Match reasons
 
 API/UI results include `matchType` and optional `matchedFrom` / `associationWeight` so lexical and associative hits are never conflated silently.

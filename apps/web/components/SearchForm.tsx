@@ -52,7 +52,7 @@ export function SearchForm({
           <input
             name="partOfSpeech"
             defaultValue={defaults?.partOfSpeech ?? ""}
-            placeholder="n, v, adj…"
+            placeholder="n / noun, v / verb, adj…"
           />
         </label>
         <label>
