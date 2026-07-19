@@ -76,12 +76,14 @@ export default async function SyllableReviewPage({
     <>
       <SiteHeader current="syllable-review" />
       <main className="site-main wide stack">
-        <h1>Syllable coverage review</h1>
-        <p className="lede">
-          Approve or reject gaps, set a manual syllable count, and add notes.
-          Decisions are saved locally for later import — not written into
-          CMUdict provenance.
-        </p>
+        <div className="page-intro">
+          <h1>Syllable coverage review</h1>
+          <p className="lede">
+            Approve or reject gaps, set a manual syllable count, and add notes.
+            Decisions are saved locally for later import — not written into
+            CMUdict provenance.
+          </p>
+        </div>
 
         <div className="warning" role="note">
           <strong>Local review file only.</strong> Approvals are saved to{" "}

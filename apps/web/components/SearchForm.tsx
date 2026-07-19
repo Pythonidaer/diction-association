@@ -1,4 +1,8 @@
 import { SEARCH_MODES } from "@diction/shared";
+import { POS_OPTIONS } from "@/lib/posOptions";
+
+/** Modes shown in the UI (lemma search hidden until a lemma source exists). */
+const UI_SEARCH_MODES = SEARCH_MODES.filter((m) => m !== "LEMMA");
 
 export function SearchForm({
   defaults,
@@ -10,11 +14,6 @@ export function SearchForm({
     syllables?: string;
     syllablesMin?: string;
     syllablesMax?: string;
-    startsWith?: string;
-    endsWith?: string;
-    contains?: string;
-    lemma?: string;
-    source?: string;
   };
 }) {
   const rangeInvalid =
@@ -22,124 +21,99 @@ export function SearchForm({
     defaults?.syllablesMax &&
     Number(defaults.syllablesMin) > Number(defaults.syllablesMax);
 
+  const modeDefault =
+    defaults?.mode === "LEMMA" ? "WORD" : (defaults?.mode ?? "WORD");
+
   return (
     <form className="panel stack" action="/search" method="get">
-      <div className="form-grid">
-        <label>
-          Search
+      <div className="form-grid two">
+        <div className="labeled-field">
+          <div className="field-label-row">
+            <label htmlFor="search-q">Search</label>
+            <span className="help-tip">
+              <button
+                type="button"
+                className="help-tip__trigger"
+                aria-label="Search spelling help"
+                aria-describedby="search-q-help"
+              >
+                ?
+              </button>
+              <span id="search-q-help" role="tooltip" className="help-tip__panel">
+                Plain text matches a substring. Use <code>a*</code> for starts
+                with (like Browse), <code>*ing</code> for ends with,{" "}
+                <code>*phon*</code> for contains. In Association mode, syllable
+                filters apply to the word shown, not only the cue you typed.
+              </span>
+            </span>
+          </div>
           <input
+            id="search-q"
             name="q"
             type="search"
             defaultValue={defaults?.q ?? ""}
-            placeholder="party · a* (starts with a) · *ing · *phon*"
+            placeholder="party · a* · *ing · *phon*"
             autoComplete="off"
           />
-        </label>
+        </div>
         <label>
-          Search mode
-          <select name="mode" defaultValue={defaults?.mode ?? "WORD"}>
-            {SEARCH_MODES.map((mode) => (
+          Mode
+          <select name="mode" defaultValue={modeDefault}>
+            {UI_SEARCH_MODES.map((mode) => (
               <option key={mode} value={mode}>
                 {mode}
               </option>
             ))}
           </select>
         </label>
-      </div>
-      <div className="form-grid two">
         <label>
-          Part of speech code
-          <input
-            name="partOfSpeech"
-            defaultValue={defaults?.partOfSpeech ?? ""}
-            placeholder="n / noun, v / verb, adj…"
-          />
+          Part of speech
+          <select name="partOfSpeech" defaultValue={defaults?.partOfSpeech ?? ""}>
+            {POS_OPTIONS.map((opt) => (
+              <option key={opt.value || "any"} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
         </label>
         <label>
-          Dictionary source slug
-          <input
-            name="source"
-            defaultValue={defaults?.source ?? ""}
-            placeholder="another-open-dictionary"
-          />
-        </label>
-        <label>
-          Exact syllables
-          <input
-            name="syllables"
-            type="number"
-            min={1}
-            defaultValue={defaults?.syllables ?? ""}
-            placeholder="e.g. 3"
-          />
-        </label>
-        <label>
-          Min syllables
-          <input
-            name="syllablesMin"
-            type="number"
-            min={1}
-            defaultValue={defaults?.syllablesMin ?? ""}
-            placeholder="optional"
-          />
-        </label>
-        <label>
-          Max syllables
-          <input
-            name="syllablesMax"
-            type="number"
-            min={1}
-            defaultValue={defaults?.syllablesMax ?? ""}
-            placeholder="optional"
-          />
-        </label>
-        <label>
-          Starts with (spelling pattern)
-          <input
-            name="startsWith"
-            defaultValue={defaults?.startsWith ?? ""}
-            placeholder="anti"
-          />
-        </label>
-        <label>
-          Ends with (spelling pattern)
-          <input
-            name="endsWith"
-            defaultValue={defaults?.endsWith ?? ""}
-            placeholder="ology"
-          />
-        </label>
-        <label>
-          Contains (spelling pattern)
-          <input
-            name="contains"
-            defaultValue={defaults?.contains ?? ""}
-            placeholder="phono"
-          />
-        </label>
-        <label>
-          Lemma
-          <input
-            name="lemma"
-            defaultValue={defaults?.lemma ?? ""}
-            placeholder="Unavailable unless a source provides lemmas"
-          />
+          Syllables
+          <div className="syllable-inputs">
+            <input
+              name="syllables"
+              type="number"
+              min={1}
+              defaultValue={defaults?.syllables ?? ""}
+              placeholder="exact"
+              aria-label="Exact syllable count"
+            />
+            <span className="muted">or</span>
+            <input
+              name="syllablesMin"
+              type="number"
+              min={1}
+              defaultValue={defaults?.syllablesMin ?? ""}
+              placeholder="min"
+              aria-label="Minimum syllables"
+            />
+            <span className="muted">–</span>
+            <input
+              name="syllablesMax"
+              type="number"
+              min={1}
+              defaultValue={defaults?.syllablesMax ?? ""}
+              placeholder="max"
+              aria-label="Maximum syllables"
+            />
+          </div>
         </label>
       </div>
       {rangeInvalid ? (
         <p className="warning" role="alert">
-          Min syllables cannot be greater than max syllables. Clear or fix the
-          range before searching.
+          Min syllables cannot be greater than max. Exact count wins if both are
+          set.
         </p>
       ) : null}
-      <p className="muted">
-        Spelling: plain text matches a <strong>substring</strong> (so{" "}
-        <code>a</code> finds any word containing “a”). Use a trailing{" "}
-        <code>*</code> for Browse-style prefixes — <code>a*</code> means starts
-        with “a”. Also <code>*ing</code> (ends with) and <code>*phon*</code>{" "}
-        (contains). Syllable filters use imported CMUdict / human-review counts
-        when present; unmatched words stay unavailable.
-      </p>
       <div className="actions">
         <button type="submit">Search</button>
         <a className="button secondary" href="/search">

@@ -227,6 +227,33 @@ export function hasSyllableConstraint(
   return syllableAttributeFilter(params) != null;
 }
 
+/** Spelling filter for association cue/response word text. */
+export function associationSpellingFilter(
+  params: Pick<SearchParams, "startsWith" | "endsWith" | "contains" | "q">,
+  q?: string,
+): Prisma.StringFilter {
+  if (params.startsWith) return { startsWith: params.startsWith.toLowerCase() };
+  if (params.endsWith) return { endsWith: params.endsWith.toLowerCase() };
+  if (params.contains) return { contains: params.contains.toLowerCase() };
+  if (q && !q.includes("*")) return { contains: q.toLowerCase() };
+  // Fallback after wildcard strip
+  if (q) return { contains: q.toLowerCase() };
+  return { contains: "" };
+}
+
+export function wordMatchesSpelling(
+  normalizedText: string,
+  params: Pick<SearchParams, "startsWith" | "endsWith" | "contains" | "q">,
+  q?: string,
+): boolean {
+  const text = normalizedText.toLowerCase();
+  if (params.startsWith) return text.startsWith(params.startsWith.toLowerCase());
+  if (params.endsWith) return text.endsWith(params.endsWith.toLowerCase());
+  if (params.contains) return text.includes(params.contains.toLowerCase());
+  if (q) return text.includes(q.toLowerCase());
+  return false;
+}
+
 function spellingWhere(
   params: SearchParams,
   q?: string,
@@ -398,25 +425,30 @@ export async function searchWords(params: SearchParams): Promise<{
     };
   }
 
-  if (mode === "ASSOCIATION" && q) {
-    const wordSyllable = syllable
+  if (mode === "ASSOCIATION" && (q || params.startsWith || params.endsWith || params.contains)) {
+    // Spelling applies to the *query-matched* end (cue or response).
+    // Syllable filters apply to the *displayed* end (the associate shown).
+    // Otherwise a 1-syllable cue like "ask" would surface multi-syllable responses.
+    const spelling = associationSpellingFilter(params, q);
+    const displayedHasSyllables = syllable
       ? { attributes: { some: syllable } }
       : {};
+
     const where: Prisma.AssociationRelationWhereInput = {
       OR: [
         {
-          sourceWord: {
-            normalizedText: { contains: q },
-            ...wordSyllable,
-          },
+          // Cue matches query → show response (response must meet syllable filter)
+          sourceWord: { normalizedText: spelling },
+          ...(syllable
+            ? { targetWord: { is: { ...displayedHasSyllables } } }
+            : {}),
         },
         {
-          targetWord: {
-            normalizedText: { contains: q },
-            ...wordSyllable,
-          },
+          // Response matches query → show cue (cue must meet syllable filter)
+          targetWord: { normalizedText: spelling },
+          ...(syllable ? { sourceWord: { ...displayedHasSyllables } } : {}),
         },
-        ...(syllable
+        ...(syllable || !q
           ? []
           : [{ unresolvedTargetText: { contains: q } }]),
       ],
@@ -426,8 +458,22 @@ export async function searchWords(params: SearchParams): Promise<{
       prisma.associationRelation.findMany({
         where,
         include: {
-          sourceWord: { include: { attributes: { where: { attributeType: "SYLLABLE_COUNT" }, take: 4 } } },
-          targetWord: { include: { attributes: { where: { attributeType: "SYLLABLE_COUNT" }, take: 4 } } },
+          sourceWord: {
+            include: {
+              attributes: {
+                where: { attributeType: "SYLLABLE_COUNT" },
+                take: 4,
+              },
+            },
+          },
+          targetWord: {
+            include: {
+              attributes: {
+                where: { attributeType: "SYLLABLE_COUNT" },
+                take: 4,
+              },
+            },
+          },
           source: true,
         },
         orderBy: [{ weight: "desc" }, { rank: "asc" }],
@@ -441,7 +487,7 @@ export async function searchWords(params: SearchParams): Promise<{
       page,
       pageSize,
       results: associations.map((a) => {
-        const cueMatch = a.sourceWord.normalizedText.includes(q);
+        const cueMatch = wordMatchesSpelling(a.sourceWord.normalizedText, params, q);
         const word = cueMatch
           ? (a.targetWord?.displayText ?? a.unresolvedTargetText ?? a.targetKey)
           : a.sourceWord.displayText;

@@ -23,11 +23,13 @@ export default async function SourcesPage() {
     <>
       <SiteHeader current="sources" />
       <main className="site-main stack">
-        <h1>Sources</h1>
-        <p className="lede">
-          Every lexical and associative record is tied to a registered source,
-          license, and import batch.
-        </p>
+        <div className="page-intro">
+          <h1>Sources</h1>
+          <p className="lede">
+            Every lexical and associative record is tied to a registered source,
+            license, and import batch.
+          </p>
+        </div>
 
         {sources.length === 0 ? (
           <div className="panel">

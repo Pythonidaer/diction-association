@@ -27,6 +27,12 @@ Total `Word` rows may be higher (~37k) because association responses and synonym
 - Full SWOW R123 strength file exceeds Neon free **512 MB**; import defaults to `--top-per-cue 15`
 - WordNet / wordset migration is documented but not implemented
 
+## Nice to have / future UI
+
+- **Lemma search** — a lemma is the dictionary citation form of a word (e.g. *run* for *runs* / *ran*). Schema supports `WordAttribute` `LEMMA`, but no Phase 1 source provides lemmas, so the search field is hidden until a lemma-bearing source (e.g. WordNet/wordset) is imported.
+- **Source filter** — hidden for now (few sources); still accepted as `?source=…`. See the form inventory in [docs/search-behavior.md](docs/search-behavior.md).
+- Dedicated starts-with / ends-with / contains fields were removed from the search form in favor of `q` wildcards (`a*`, `*ing`, `*phon*`); query-param API support remains.
+
 ## Architecture
 
 - `apps/web` — Next.js App Router UI + API

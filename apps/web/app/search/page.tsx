@@ -19,10 +19,15 @@ function activeFilters(
   }
   if (params.syllablesMin != null) items.push(`min=${params.syllablesMin}`);
   if (params.syllablesMax != null) items.push(`max=${params.syllablesMax}`);
-  if (params.startsWith) items.push(`startsWith=${params.startsWith}`);
-  if (params.endsWith) items.push(`endsWith=${params.endsWith}`);
-  if (params.contains) items.push(`contains=${params.contains}`);
-  if (params.lemma) items.push(`lemma=${params.lemma}`);
+  if (params.startsWith && !params.q?.endsWith("*")) {
+    items.push(`startsWith=${params.startsWith}`);
+  }
+  if (params.endsWith && !params.q?.startsWith("*")) {
+    items.push(`endsWith=${params.endsWith}`);
+  }
+  if (params.contains && !(params.q?.startsWith("*") && params.q?.endsWith("*"))) {
+    items.push(`contains=${params.contains}`);
+  }
   return items;
 }
 
@@ -40,7 +45,6 @@ export default async function SearchPage({
     q: params.q ?? "",
     mode: params.mode ?? "WORD",
     partOfSpeech: params.partOfSpeech ?? "",
-    source: params.source ?? "",
     syllables:
       params.syllables != null && params.syllables > 0
         ? String(params.syllables)
@@ -49,10 +53,6 @@ export default async function SearchPage({
       params.syllablesMin != null ? String(params.syllablesMin) : "",
     syllablesMax:
       params.syllablesMax != null ? String(params.syllablesMax) : "",
-    startsWith: params.startsWith ?? "",
-    endsWith: params.endsWith ?? "",
-    contains: params.contains ?? "",
-    lemma: params.lemma ?? "",
   };
 
   return (
@@ -142,10 +142,6 @@ export default async function SearchPage({
               params.syllablesMax != null
                 ? String(params.syllablesMax)
                 : undefined,
-            startsWith: params.startsWith,
-            endsWith: params.endsWith,
-            contains: params.contains,
-            lemma: params.lemma,
           }}
         />
       </main>

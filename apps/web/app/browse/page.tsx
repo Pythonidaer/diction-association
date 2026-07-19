@@ -2,6 +2,7 @@ import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Pagination } from "@/components/Pagination";
 import { browseWords } from "@/lib/browse";
+import { POS_OPTIONS } from "@/lib/posOptions";
 
 export const dynamic = "force-dynamic";
 
@@ -44,13 +45,15 @@ export default async function BrowsePage({
     <>
       <SiteHeader current="browse" />
       <main className="site-main stack">
-        <h1>Browse</h1>
-        <p className="lede">
-          Browse imported words by letter (prefix match — same as searching{" "}
-          <code>a*</code> on the homepage), part of speech, source, or whether
-          association data is present. Plain homepage search without{" "}
-          <code>*</code> matches a substring instead.
-        </p>
+        <div className="page-intro">
+          <h1>Browse</h1>
+          <p className="lede">
+            Browse imported words by letter (prefix match — same as searching{" "}
+            <code>a*</code> on the homepage), part of speech, syllables, or
+            whether association data is present. Plain homepage search without{" "}
+            <code>*</code> matches a substring instead.
+          </p>
+        </div>
 
         <nav className="letter-nav" aria-label="Browse by letter">
           {LETTERS.map((l) => (
@@ -70,12 +73,14 @@ export default async function BrowsePage({
             <input name="letter" defaultValue={letter ?? ""} maxLength={1} />
           </label>
           <label>
-            Part of speech code
-            <input name="partOfSpeech" defaultValue={partOfSpeech ?? ""} />
-          </label>
-          <label>
-            Source slug
-            <input name="source" defaultValue={source ?? ""} placeholder="another-open-dictionary" />
+            Part of speech
+            <select name="partOfSpeech" defaultValue={partOfSpeech ?? ""}>
+              {POS_OPTIONS.map((opt) => (
+                <option key={opt.value || "any"} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
           </label>
           <label>
             Associations
@@ -86,36 +91,40 @@ export default async function BrowsePage({
             </select>
           </label>
           <label>
-            Exact syllables
-            <input
-              name="syllables"
-              type="number"
-              min={1}
-              defaultValue={syllablesRaw ?? ""}
-            />
+            Syllables
+            <div className="syllable-inputs">
+              <input
+                name="syllables"
+                type="number"
+                min={1}
+                defaultValue={syllablesRaw ?? ""}
+                placeholder="exact"
+                aria-label="Exact syllable count"
+              />
+              <span className="muted">or</span>
+              <input
+                name="syllablesMin"
+                type="number"
+                min={1}
+                defaultValue={syllablesMinRaw ?? ""}
+                placeholder="min"
+                aria-label="Minimum syllables"
+              />
+              <span className="muted">–</span>
+              <input
+                name="syllablesMax"
+                type="number"
+                min={1}
+                defaultValue={syllablesMaxRaw ?? ""}
+                placeholder="max"
+                aria-label="Maximum syllables"
+              />
+            </div>
           </label>
-          <label>
-            Min syllables
-            <input
-              name="syllablesMin"
-              type="number"
-              min={1}
-              defaultValue={syllablesMinRaw ?? ""}
-            />
-          </label>
-          <label>
-            Max syllables
-            <input
-              name="syllablesMax"
-              type="number"
-              min={1}
-              defaultValue={syllablesMaxRaw ?? ""}
-            />
-          </label>
-          <div className="actions">
-            <button type="submit">Apply</button>
+          <div className="actions browse-form-actions">
+            <button type="submit">Search</button>
             <a className="button secondary" href="/browse">
-              Clear
+              Clear filters
             </a>
           </div>
         </form>

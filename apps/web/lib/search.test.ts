@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  associationSpellingFilter,
   buildWordWhere,
   expandSearchQuery,
   hasSyllableConstraint,
@@ -7,6 +8,7 @@ import {
   parseSearchParams,
   syllableAttributeFilter,
   wordIncludeFor,
+  wordMatchesSpelling,
 } from "./search";
 import {
   alternateSyllableCounts,
@@ -145,6 +147,18 @@ describe("buildWordWhere composition", () => {
         numericValue: { gte: 2, lte: 4 },
       },
     });
+  });
+});
+
+describe("association spelling + display syllable semantics", () => {
+  it("uses prefix spelling for a*", () => {
+    const params = parseSearchParams({ q: "a*", syllables: "1" });
+    expect(params.startsWith).toBe("a");
+    expect(associationSpellingFilter(params, "a")).toEqual({
+      startsWith: "a",
+    });
+    expect(wordMatchesSpelling("ask", params, "a")).toBe(true);
+    expect(wordMatchesSpelling("cat", params, "a")).toBe(false);
   });
 });
 

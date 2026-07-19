@@ -15,7 +15,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        {children}
+        <div className="site-shell">{children}</div>
         <footer className="site-footer">
           <div className="site-footer-inner">
             Prototype platform. Lexical content is imported from identifiable
