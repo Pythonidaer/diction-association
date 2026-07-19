@@ -21,7 +21,16 @@ Open http://localhost:3000
 
 ## Pipeline
 
-See `import-process.md`.
+See `import-process.md`. For pronunciation-derived syllables after dictionary words exist:
+
+```bash
+cd pipeline && source .venv/bin/activate
+python -m sources.download cmudict
+python -m sources.cmudict.cli --dry-run
+python -m sources.cmudict.cli
+```
+
+No Prisma migration is required for CMUdict syllable attributes (`WordAttribute` + `SourceType.PRONUNCIATION` already exist).
 
 ## Fixture smoke import (no full dataset download)
 

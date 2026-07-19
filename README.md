@@ -6,6 +6,7 @@ This is **not** an AI-generated dictionary product. The application never invent
 
 1. **another-open-dictionary** — AI-generated prototype definitions (DeepSeek-V3 upstream)
 2. **SWOW-EN18** (**S**mall **W**orld **o**f **W**ords, English 2018 release) — human-elicited free associations (CC BY-NC-ND 3.0)
+3. **CMU Pronouncing Dictionary (cmudict)** — human-curated pronunciations (2-clause BSD); syllable counts are deterministically derived from ARPAbet vowel nuclei and stored as `WordAttribute` (`SYLLABLE_COUNT`)
 
 ## Current imported counts
 
@@ -19,7 +20,9 @@ Total `Word` rows may be higher (~37k) because association responses and synonym
 ## Prototype limitations
 
 - Dictionary content is AI-generated and must be labeled as such
-- No antonyms, syllables, or lemmas in the prototype dictionary source
+- No antonyms or lemmas in the prototype dictionary source
+- Syllable counts come from CMUdict when a headword matches; unmatched words stay unavailable (no estimates)
+- Multi-word CMUdict coverage is limited
 - SWOW data cannot be redistributed or used commercially without permission
 - Full SWOW R123 strength file exceeds Neon free **512 MB**; import defaults to `--top-per-cue 15`
 - WordNet / wordset migration is documented but not implemented
@@ -54,7 +57,11 @@ pip install -e ".[dev]"
 python -m sources.download all
 python -m sources.another_open_dictionary.cli
 python -m sources.swow_en18.cli
+python -m sources.cmudict.cli --dry-run   # review coverage report first
+python -m sources.cmudict.cli            # write SYLLABLE_COUNT attributes
 ```
+
+See [docs/cmudict-syllables.md](docs/cmudict-syllables.md) for the syllable algorithm and provenance rules.
 
 If SWOW auto-download fails, download **SWOW-EN18** from
 https://smallworldofwords.org/en/project/research and place

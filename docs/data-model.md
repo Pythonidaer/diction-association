@@ -22,4 +22,6 @@ Normalized PostgreSQL schema via Prisma. Key entities:
 
 ## Phase 1 coverage gaps
 
-`another-open-dictionary` does not provide antonyms, syllable counts, lemmas, or native source IDs. Those columns remain null/empty rather than inferred.
+`another-open-dictionary` does not provide antonyms, syllable counts, lemmas, or native source IDs. Antonyms and lemmas remain null/empty rather than inferred.
+
+Syllable counts are supplied separately by the `cmudict` pronunciation source as `WordAttribute` (`SYLLABLE_COUNT`) rows when a headword matches. See `cmudict-syllables.md`.

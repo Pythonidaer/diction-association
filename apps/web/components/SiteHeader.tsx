@@ -1,9 +1,19 @@
 import Link from "next/link";
+import { isDevToolsEnabled } from "@/lib/devOnly";
 
 export function SiteHeader({ current }: { current?: string }) {
   const items = [
     { href: "/", label: "Search", id: "search" },
     { href: "/browse", label: "Browse", id: "browse" },
+    ...(isDevToolsEnabled()
+      ? [
+          {
+            href: "/review/syllables",
+            label: "Syllable gaps",
+            id: "syllable-review",
+          },
+        ]
+      : []),
     { href: "/sources", label: "Sources", id: "sources" },
   ];
   return (

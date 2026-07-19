@@ -15,10 +15,26 @@
 
 `startsWith`, `endsWith`, and `contains` are orthographic filters on `normalizedText`. They are **not** morphological prefix/suffix analyses.
 
+## Syllable filters
+
+| Param | Behavior |
+|-------|----------|
+| `syllables` | Exact `WordAttribute` `SYLLABLE_COUNT.numericValue` (any matching pronunciation variant) |
+| `syllablesMin` | `numericValue >= N` |
+| `syllablesMax` | `numericValue <= N` |
+
+Exact `syllables` takes precedence over min/max when all are supplied. If `syllablesMin > syllablesMax`, the query is treated as contradictory and returns no rows.
+
+Syllable constraints **combine** with spelling filters, `partOfSpeech`, dictionary `source`, and `q` (word mode). Results are distinct Word rows (multiple CMUdict variants do not duplicate a word).
+
+### Source-filter semantics
+
+A `source` query param filters **dictionary senses** (or association source when `mode=ASSOCIATION`). Syllable facts may still originate from `cmudict`. The API does **not** require the same Source to provide both the definition and the syllable attribute.
+
 ## Match reasons
 
 API/UI results include `matchType` and optional `matchedFrom` / `associationWeight` so lexical and associative hits are never conflated silently.
 
 ## Empty data
 
-Syllable and lemma filters return empty results when no attributes exist. Antonym mode returns empty for the prototype dictionary source.
+Syllable and lemma filters return empty results when no attributes exist. Antonym mode returns empty for the prototype dictionary source. Unmatched CMUdict coverage leaves syllable count unavailable on the word page — never a fabricated zero.

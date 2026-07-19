@@ -6,6 +6,26 @@ import { parseSearchParams, searchWords } from "@/lib/search";
 
 export const dynamic = "force-dynamic";
 
+function activeFilters(
+  params: ReturnType<typeof parseSearchParams>,
+): string[] {
+  const items: string[] = [];
+  if (params.q) items.push(`q=${params.q}`);
+  if (params.mode && params.mode !== "WORD") items.push(`mode=${params.mode}`);
+  if (params.partOfSpeech) items.push(`POS=${params.partOfSpeech}`);
+  if (params.source) items.push(`source=${params.source}`);
+  if (params.syllables != null && params.syllables > 0) {
+    items.push(`syllables=${params.syllables}`);
+  }
+  if (params.syllablesMin != null) items.push(`min=${params.syllablesMin}`);
+  if (params.syllablesMax != null) items.push(`max=${params.syllablesMax}`);
+  if (params.startsWith) items.push(`startsWith=${params.startsWith}`);
+  if (params.endsWith) items.push(`endsWith=${params.endsWith}`);
+  if (params.contains) items.push(`contains=${params.contains}`);
+  if (params.lemma) items.push(`lemma=${params.lemma}`);
+  return items;
+}
+
 export default async function SearchPage({
   searchParams,
 }: {
@@ -14,13 +34,21 @@ export default async function SearchPage({
   const raw = await searchParams;
   const params = parseSearchParams(raw);
   const data = await searchWords(params);
+  const filters = activeFilters(params);
 
   const defaults = {
     q: params.q ?? "",
     mode: params.mode ?? "WORD",
     partOfSpeech: params.partOfSpeech ?? "",
+    source: params.source ?? "",
     syllables:
-      params.syllables != null ? String(params.syllables) : "",
+      params.syllables != null && params.syllables > 0
+        ? String(params.syllables)
+        : "",
+    syllablesMin:
+      params.syllablesMin != null ? String(params.syllablesMin) : "",
+    syllablesMax:
+      params.syllablesMax != null ? String(params.syllablesMax) : "",
     startsWith: params.startsWith ?? "",
     endsWith: params.endsWith ?? "",
     contains: params.contains ?? "",
@@ -33,6 +61,13 @@ export default async function SearchPage({
       <main className="site-main stack">
         <h1>Search results</h1>
         <SearchForm defaults={defaults} />
+
+        {filters.length ? (
+          <p className="muted">
+            Active filters: {filters.join(" · ")}{" "}
+            <Link href="/search">Clear</Link>
+          </p>
+        ) : null}
 
         <p>
           <strong>{data.total}</strong> result{data.total === 1 ? "" : "s"}
@@ -61,6 +96,9 @@ export default async function SearchPage({
                   >
                     {r.matchType}
                   </span>
+                  {r.syllableCount != null ? (
+                    <span className="badge lex">{r.syllableCount} syl</span>
+                  ) : null}
                   {r.contentOrigin === "AI_GENERATED" ? (
                     <span className="badge ai">AI-generated source</span>
                   ) : null}
@@ -91,8 +129,19 @@ export default async function SearchPage({
             q: params.q,
             mode: params.mode,
             partOfSpeech: params.partOfSpeech,
+            source: params.source,
             syllables:
-              params.syllables != null ? String(params.syllables) : undefined,
+              params.syllables != null && params.syllables > 0
+                ? String(params.syllables)
+                : undefined,
+            syllablesMin:
+              params.syllablesMin != null
+                ? String(params.syllablesMin)
+                : undefined,
+            syllablesMax:
+              params.syllablesMax != null
+                ? String(params.syllablesMax)
+                : undefined,
             startsWith: params.startsWith,
             endsWith: params.endsWith,
             contains: params.contains,

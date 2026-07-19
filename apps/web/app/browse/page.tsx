@@ -22,6 +22,8 @@ export default async function BrowsePage({
   const source = get("source");
   const hasAssociations = get("hasAssociations");
   const syllablesRaw = get("syllables");
+  const syllablesMinRaw = get("syllablesMin");
+  const syllablesMaxRaw = get("syllablesMax");
   const page = Number(get("page") ?? "1");
 
   const data = await browseWords({
@@ -33,6 +35,8 @@ export default async function BrowsePage({
         ? hasAssociations
         : undefined,
     syllables: syllablesRaw ? Number(syllablesRaw) : undefined,
+    syllablesMin: syllablesMinRaw ? Number(syllablesMinRaw) : undefined,
+    syllablesMax: syllablesMaxRaw ? Number(syllablesMaxRaw) : undefined,
     page,
   });
 
@@ -80,7 +84,7 @@ export default async function BrowsePage({
             </select>
           </label>
           <label>
-            Syllable count
+            Exact syllables
             <input
               name="syllables"
               type="number"
@@ -88,8 +92,29 @@ export default async function BrowsePage({
               defaultValue={syllablesRaw ?? ""}
             />
           </label>
+          <label>
+            Min syllables
+            <input
+              name="syllablesMin"
+              type="number"
+              min={1}
+              defaultValue={syllablesMinRaw ?? ""}
+            />
+          </label>
+          <label>
+            Max syllables
+            <input
+              name="syllablesMax"
+              type="number"
+              min={1}
+              defaultValue={syllablesMaxRaw ?? ""}
+            />
+          </label>
           <div className="actions">
             <button type="submit">Apply</button>
+            <a className="button secondary" href="/browse">
+              Clear
+            </a>
           </div>
         </form>
 
@@ -108,6 +133,9 @@ export default async function BrowsePage({
                 {r.shortDefinition ?? "No definition imported"}
                 {" · "}
                 associations: {r.associationCount}
+                {r.syllableCount != null
+                  ? ` · ${r.syllableCount} syl`
+                  : ""}
               </div>
             </li>
           ))}
@@ -124,6 +152,8 @@ export default async function BrowsePage({
             source,
             hasAssociations,
             syllables: syllablesRaw,
+            syllablesMin: syllablesMinRaw,
+            syllablesMax: syllablesMaxRaw,
           }}
         />
       </main>

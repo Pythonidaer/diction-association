@@ -77,6 +77,8 @@ data/processed/**
 !data/processed/.gitkeep
 data/reports/**
 !data/reports/.gitkeep
+data/review/**
+!data/review/.gitkeep
 
 # Python
 __pycache__/

@@ -36,6 +36,23 @@ SWOW_STRENGTH_NAME_PREFIXES = (
     "strength.SWOW-EN.R123.csv",
 )
 
+# Pinned cmusphinx/cmudict commit (verified 2025-10-24 merge on master).
+CMUDICT_DIR = RAW_DIR / "cmudict"
+CMUDICT_FILE = CMUDICT_DIR / "cmudict.dict"
+CMUDICT_LICENSE_FILE = CMUDICT_DIR / "LICENSE"
+CMUDICT_PINNED_COMMIT = "74790861f652b15e4ac49015a90074ad62a27690"
+CMUDICT_REPO_URL = "https://github.com/cmusphinx/cmudict"
+CMUDICT_HOMEPAGE_URL = "http://www.speech.cs.cmu.edu/cgi-bin/cmudict"
+CMUDICT_DICT_URL = (
+    f"https://raw.githubusercontent.com/cmusphinx/cmudict/"
+    f"{CMUDICT_PINNED_COMMIT}/cmudict.dict"
+)
+CMUDICT_LICENSE_URL = (
+    f"https://raw.githubusercontent.com/cmusphinx/cmudict/"
+    f"{CMUDICT_PINNED_COMMIT}/LICENSE"
+)
+CMUDICT_IMPORTER_VERSION = "1.0.0"
+
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
     "postgresql://diction:diction@localhost:5432/diction?schema=public",
@@ -43,5 +60,5 @@ DATABASE_URL = os.getenv(
 
 
 def ensure_data_dirs() -> None:
-    for path in (RAW_DIR, PROCESSED_DIR, REPORTS_DIR, AOD_DIR, SWOW_DIR):
+    for path in (RAW_DIR, PROCESSED_DIR, REPORTS_DIR, AOD_DIR, SWOW_DIR, CMUDICT_DIR):
         path.mkdir(parents=True, exist_ok=True)

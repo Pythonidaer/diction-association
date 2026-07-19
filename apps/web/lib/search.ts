@@ -1,4 +1,4 @@
-import { prisma } from "@diction/database";
+import { prisma, type Prisma } from "@diction/database";
 import type { SearchMode } from "@diction/shared";
 import { SEARCH_MODES } from "@diction/shared";
 
@@ -7,6 +7,8 @@ export interface SearchParams {
   mode?: SearchMode;
   partOfSpeech?: string;
   syllables?: number;
+  syllablesMin?: number;
+  syllablesMax?: number;
   startsWith?: string;
   endsWith?: string;
   contains?: string;
@@ -27,6 +29,7 @@ export interface SearchResultItem {
   shortDefinition?: string | null;
   sourceLabel?: string | null;
   contentOrigin?: string | null;
+  syllableCount?: number | null;
 }
 
 function parseMode(raw: string | undefined): SearchMode {
@@ -34,6 +37,12 @@ function parseMode(raw: string | undefined): SearchMode {
     return raw as SearchMode;
   }
   return "WORD";
+}
+
+function parseOptionalInt(raw: string | undefined): number | undefined {
+  if (raw == null || raw === "") return undefined;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : undefined;
 }
 
 export function parseSearchParams(
@@ -45,12 +54,34 @@ export function parseSearchParams(
   };
   const page = Number(get("page") ?? "1");
   const pageSize = Number(get("pageSize") ?? "20");
-  const syllablesRaw = get("syllables");
+  let syllables = parseOptionalInt(get("syllables"));
+  let syllablesMin = parseOptionalInt(get("syllablesMin"));
+  let syllablesMax = parseOptionalInt(get("syllablesMax"));
+
+  // Drop non-positive syllable constraints
+  if (syllables != null && syllables < 1) syllables = undefined;
+  if (syllablesMin != null && syllablesMin < 1) syllablesMin = undefined;
+  if (syllablesMax != null && syllablesMax < 1) syllablesMax = undefined;
+
+  // Contradictory range → no matches (signaled by invalid sentinel handled in filter)
+  if (
+    syllablesMin != null &&
+    syllablesMax != null &&
+    syllablesMin > syllablesMax
+  ) {
+    syllablesMin = undefined;
+    syllablesMax = undefined;
+    // Force empty result via impossible exact match
+    syllables = -1;
+  }
+
   return {
     q: get("q")?.trim() || undefined,
     mode: parseMode(get("mode")),
     partOfSpeech: get("partOfSpeech")?.trim() || undefined,
-    syllables: syllablesRaw ? Number(syllablesRaw) : undefined,
+    syllables,
+    syllablesMin,
+    syllablesMax,
     startsWith: get("startsWith")?.trim() || undefined,
     endsWith: get("endsWith")?.trim() || undefined,
     contains: get("contains")?.trim() || undefined,
@@ -64,6 +95,127 @@ export function parseSearchParams(
   };
 }
 
+/** Build syllable attribute filter. Exact takes precedence over min/max. */
+export function syllableAttributeFilter(
+  params: Pick<SearchParams, "syllables" | "syllablesMin" | "syllablesMax">,
+): Prisma.WordAttributeWhereInput | undefined {
+  if (params.syllables === -1) {
+    return {
+      attributeType: "SYLLABLE_COUNT",
+      numericValue: -1,
+    };
+  }
+  if (params.syllables != null && Number.isFinite(params.syllables)) {
+    return {
+      attributeType: "SYLLABLE_COUNT",
+      numericValue: params.syllables,
+    };
+  }
+  const numericValue: { gte?: number; lte?: number } = {};
+  if (params.syllablesMin != null && Number.isFinite(params.syllablesMin)) {
+    numericValue.gte = params.syllablesMin;
+  }
+  if (params.syllablesMax != null && Number.isFinite(params.syllablesMax)) {
+    numericValue.lte = params.syllablesMax;
+  }
+  if (Object.keys(numericValue).length === 0) return undefined;
+  return {
+    attributeType: "SYLLABLE_COUNT",
+    numericValue,
+  };
+}
+
+export function hasSyllableConstraint(
+  params: Pick<SearchParams, "syllables" | "syllablesMin" | "syllablesMax">,
+): boolean {
+  return syllableAttributeFilter(params) != null;
+}
+
+function spellingWhere(
+  params: SearchParams,
+  q?: string,
+): Prisma.StringFilter | undefined {
+  const filter: Prisma.StringFilter = {};
+  if (params.startsWith) filter.startsWith = params.startsWith.toLowerCase();
+  if (params.endsWith) filter.endsWith = params.endsWith.toLowerCase();
+  if (params.contains) filter.contains = params.contains.toLowerCase();
+  if (q) filter.contains = q;
+  return Object.keys(filter).length ? filter : undefined;
+}
+
+/**
+ * Word-level where clause.
+ *
+ * Dictionary `source` and `partOfSpeech` filter via Sense rows. Syllable
+ * attributes may come from a different Source (e.g. cmudict) and are ANDed
+ * separately — a dictionary source filter does not require the syllable
+ * attribute to share that source.
+ */
+export function buildWordWhere(params: SearchParams): Prisma.WordWhereInput {
+  const q =
+    params.mode === "WORD" || params.mode === "ALL" || !params.mode
+      ? params.q?.toLowerCase()
+      : undefined;
+  const normalizedText = spellingWhere(params, q);
+  const syllable = syllableAttributeFilter(params);
+
+  const senseSome: Prisma.SenseWhereInput = {};
+  if (params.partOfSpeech) {
+    senseSome.partOfSpeech = { code: params.partOfSpeech };
+  }
+  if (params.source) {
+    senseSome.source = { slug: params.source };
+  }
+
+  const where: Prisma.WordWhereInput = {};
+  if (normalizedText) where.normalizedText = normalizedText;
+  if (syllable) where.attributes = { some: syllable };
+  if (Object.keys(senseSome).length) {
+    where.senses = { some: senseSome };
+  }
+  return where;
+}
+
+function mapWordResult(
+  w: {
+    displayText: string;
+    normalizedText: string;
+    senses: Array<{
+      definition: string;
+      partOfSpeech: { name: string } | null;
+      source: { name: string; contentOrigin: string };
+    }>;
+    attributes?: Array<{ attributeType: string; numericValue: number | null }>;
+  },
+  matchType: string,
+): SearchResultItem {
+  const syllable = w.attributes?.find(
+    (a) => a.attributeType === "SYLLABLE_COUNT" && a.numericValue != null,
+  );
+  return {
+    word: w.displayText,
+    normalizedText: w.normalizedText,
+    matchType,
+    partOfSpeech: w.senses[0]?.partOfSpeech?.name ?? null,
+    shortDefinition: w.senses[0]?.definition ?? null,
+    sourceLabel: w.senses[0]?.source.name ?? null,
+    contentOrigin: w.senses[0]?.source.contentOrigin ?? null,
+    syllableCount: syllable?.numericValue ?? null,
+  };
+}
+
+const wordInclude = {
+  senses: {
+    take: 1,
+    include: { partOfSpeech: true, source: true },
+    orderBy: { sourceOrder: "asc" as const },
+  },
+  attributes: {
+    where: { attributeType: "SYLLABLE_COUNT" as const },
+    take: 8,
+  },
+};
+
 export async function searchWords(params: SearchParams): Promise<{
   total: number;
   page: number;
@@ -75,123 +227,47 @@ export async function searchWords(params: SearchParams): Promise<{
   const skip = (page - 1) * pageSize;
   const mode = params.mode ?? "WORD";
   const q = params.q?.toLowerCase();
-
-  const spellingFilters: {
-    normalizedText?: { startsWith?: string; endsWith?: string; contains?: string };
-  } = {};
-  if (params.startsWith) {
-    spellingFilters.normalizedText = {
-      ...(spellingFilters.normalizedText ?? {}),
-      startsWith: params.startsWith.toLowerCase(),
-    };
-  }
-  if (params.endsWith) {
-    spellingFilters.normalizedText = {
-      ...(spellingFilters.normalizedText ?? {}),
-      endsWith: params.endsWith.toLowerCase(),
-    };
-  }
-  if (params.contains) {
-    spellingFilters.normalizedText = {
-      ...(spellingFilters.normalizedText ?? {}),
-      contains: params.contains.toLowerCase(),
-    };
-  }
-
-  // Syllable / lemma filters — only match when attributes exist
-  if (params.syllables != null && Number.isFinite(params.syllables)) {
-    const words = await prisma.word.findMany({
-      where: {
-        ...spellingFilters,
-        attributes: {
-          some: {
-            attributeType: "SYLLABLE_COUNT",
-            numericValue: params.syllables,
-          },
-        },
-      },
-      include: {
-        senses: {
-          take: 1,
-          include: { partOfSpeech: true, source: true },
-          orderBy: { sourceOrder: "asc" },
-        },
-      },
-      skip,
-      take: pageSize,
-      orderBy: { normalizedText: "asc" },
-    });
-    const total = await prisma.word.count({
-      where: {
-        ...spellingFilters,
-        attributes: {
-          some: {
-            attributeType: "SYLLABLE_COUNT",
-            numericValue: params.syllables,
-          },
-        },
-      },
-    });
-    return {
-      total,
-      page,
-      pageSize,
-      results: words.map((w) => ({
-        word: w.displayText,
-        normalizedText: w.normalizedText,
-        matchType: "SYLLABLES",
-        partOfSpeech: w.senses[0]?.partOfSpeech?.name ?? null,
-        shortDefinition: w.senses[0]?.definition ?? null,
-        sourceLabel: w.senses[0]?.source.name ?? null,
-        contentOrigin: w.senses[0]?.source.contentOrigin ?? null,
-      })),
-    };
-  }
+  const syllable = syllableAttributeFilter(params);
+  const spelling = {
+    normalizedText: spellingWhere(
+      { ...params, mode: "WORD" },
+      undefined,
+    ),
+  };
 
   if (params.lemma || mode === "LEMMA") {
     const lemmaQ = (params.lemma ?? params.q ?? "").toLowerCase();
     if (!lemmaQ) {
       return { total: 0, page, pageSize, results: [] };
     }
-    const attrs = await prisma.wordAttribute.findMany({
-      where: {
-        attributeType: "LEMMA",
-        textValue: { equals: lemmaQ, mode: "insensitive" },
-        word: spellingFilters,
-      },
-      include: {
-        word: {
-          include: {
-            senses: {
-              take: 1,
-              include: { partOfSpeech: true, source: true },
-              orderBy: { sourceOrder: "asc" },
-            },
-          },
+    const wordWhere = buildWordWhere({ ...params, q: undefined, mode: "WORD" });
+    if (spelling.normalizedText) {
+      wordWhere.normalizedText = spelling.normalizedText;
+    }
+    const lemmaWhere: Prisma.WordAttributeWhereInput = {
+      attributeType: "LEMMA",
+      textValue: { equals: lemmaQ, mode: "insensitive" },
+      word: wordWhere,
+    };
+    const [attrs, total] = await Promise.all([
+      prisma.wordAttribute.findMany({
+        where: lemmaWhere,
+        include: {
+          word: { include: wordInclude },
+          source: true,
         },
-        source: true,
-      },
-      skip,
-      take: pageSize,
-    });
-    const total = await prisma.wordAttribute.count({
-      where: {
-        attributeType: "LEMMA",
-        textValue: { equals: lemmaQ, mode: "insensitive" },
-        word: spellingFilters,
-      },
-    });
+        skip,
+        take: pageSize,
+      }),
+      prisma.wordAttribute.count({ where: lemmaWhere }),
+    ]);
     return {
       total,
       page,
       pageSize,
       results: attrs.map((a) => ({
-        word: a.word.displayText,
-        normalizedText: a.word.normalizedText,
-        matchType: "LEMMA",
+        ...mapWordResult(a.word, "LEMMA"),
         matchedFrom: a.textValue ?? undefined,
-        partOfSpeech: a.word.senses[0]?.partOfSpeech?.name ?? null,
-        shortDefinition: a.word.senses[0]?.definition ?? null,
         sourceLabel: a.source.name,
         contentOrigin: a.source.contentOrigin,
       })),
@@ -199,91 +275,107 @@ export async function searchWords(params: SearchParams): Promise<{
   }
 
   if (mode === "ASSOCIATION" && q) {
-    const associations = await prisma.associationRelation.findMany({
-      where: {
-        OR: [
-          { sourceWord: { normalizedText: { contains: q } } },
-          { targetWord: { normalizedText: { contains: q } } },
-          { unresolvedTargetText: { contains: q } },
-        ],
-        ...(params.source
-          ? { source: { slug: params.source } }
-          : {}),
-      },
-      include: {
-        sourceWord: true,
-        targetWord: true,
-        source: true,
-      },
-      orderBy: [{ weight: "desc" }, { rank: "asc" }],
-      skip,
-      take: pageSize,
-    });
-    const total = await prisma.associationRelation.count({
-      where: {
-        OR: [
-          { sourceWord: { normalizedText: { contains: q } } },
-          { targetWord: { normalizedText: { contains: q } } },
-          { unresolvedTargetText: { contains: q } },
-        ],
-        ...(params.source ? { source: { slug: params.source } } : {}),
-      },
-    });
+    const wordSyllable = syllable
+      ? { attributes: { some: syllable } }
+      : {};
+    const where: Prisma.AssociationRelationWhereInput = {
+      OR: [
+        {
+          sourceWord: {
+            normalizedText: { contains: q },
+            ...wordSyllable,
+          },
+        },
+        {
+          targetWord: {
+            normalizedText: { contains: q },
+            ...wordSyllable,
+          },
+        },
+        ...(syllable
+          ? []
+          : [{ unresolvedTargetText: { contains: q } }]),
+      ],
+      ...(params.source ? { source: { slug: params.source } } : {}),
+    };
+    const [associations, total] = await Promise.all([
+      prisma.associationRelation.findMany({
+        where,
+        include: {
+          sourceWord: { include: { attributes: { where: { attributeType: "SYLLABLE_COUNT" }, take: 4 } } },
+          targetWord: { include: { attributes: { where: { attributeType: "SYLLABLE_COUNT" }, take: 4 } } },
+          source: true,
+        },
+        orderBy: [{ weight: "desc" }, { rank: "asc" }],
+        skip,
+        take: pageSize,
+      }),
+      prisma.associationRelation.count({ where }),
+    ]);
     return {
       total,
       page,
       pageSize,
       results: associations.map((a) => {
         const cueMatch = a.sourceWord.normalizedText.includes(q);
+        const word = cueMatch
+          ? (a.targetWord?.displayText ?? a.unresolvedTargetText ?? a.targetKey)
+          : a.sourceWord.displayText;
+        const normalizedText = cueMatch
+          ? (a.targetWord?.normalizedText ?? a.targetKey)
+          : a.sourceWord.normalizedText;
+        const attrs = cueMatch
+          ? a.targetWord?.attributes
+          : a.sourceWord.attributes;
+        const syllableCount =
+          attrs?.find((x) => x.numericValue != null)?.numericValue ?? null;
         return {
-          word: cueMatch
-            ? (a.targetWord?.displayText ?? a.unresolvedTargetText ?? a.targetKey)
-            : a.sourceWord.displayText,
-          normalizedText: cueMatch
-            ? (a.targetWord?.normalizedText ?? a.targetKey)
-            : a.sourceWord.normalizedText,
+          word,
+          normalizedText,
           matchType: "ASSOCIATION",
           matchedFrom: cueMatch
             ? a.sourceWord.displayText
-            : (a.targetWord?.displayText ?? a.unresolvedTargetText ?? a.targetKey),
+            : (a.targetWord?.displayText ??
+              a.unresolvedTargetText ??
+              a.targetKey),
           associationWeight: a.weight,
           relationType: a.relationType,
           sourceLabel: a.source.name,
           contentOrigin: a.source.contentOrigin,
+          syllableCount,
         };
       }),
     };
   }
 
   if (mode === "DEFINITION" && q) {
-    const senses = await prisma.sense.findMany({
-      where: {
-        definition: { contains: q, mode: "insensitive" },
-        ...(params.partOfSpeech
-          ? { partOfSpeech: { code: params.partOfSpeech } }
-          : {}),
-        ...(params.source ? { source: { slug: params.source } } : {}),
-        word: spellingFilters,
-      },
-      include: {
-        word: true,
-        partOfSpeech: true,
-        source: true,
-      },
-      skip,
-      take: pageSize,
-      orderBy: { word: { normalizedText: "asc" } },
-    });
-    const total = await prisma.sense.count({
-      where: {
-        definition: { contains: q, mode: "insensitive" },
-        ...(params.partOfSpeech
-          ? { partOfSpeech: { code: params.partOfSpeech } }
-          : {}),
-        ...(params.source ? { source: { slug: params.source } } : {}),
-        word: spellingFilters,
-      },
-    });
+    const wordWhere = buildWordWhere({ ...params, q: undefined, mode: "WORD" });
+    // Apply spelling filters without definition q on word text
+    if (spelling.normalizedText) {
+      wordWhere.normalizedText = spelling.normalizedText;
+    }
+    const where: Prisma.SenseWhereInput = {
+      definition: { contains: q, mode: "insensitive" },
+      ...(params.partOfSpeech
+        ? { partOfSpeech: { code: params.partOfSpeech } }
+        : {}),
+      ...(params.source ? { source: { slug: params.source } } : {}),
+      word: wordWhere,
+    };
+    const [senses, total] = await Promise.all([
+      prisma.sense.findMany({
+        where,
+        include: {
+          word: { include: wordInclude },
+          partOfSpeech: true,
+          source: true,
+        },
+        skip,
+        take: pageSize,
+        orderBy: { word: { normalizedText: "asc" } },
+      }),
+      prisma.sense.count({ where }),
+    ]);
     return {
       total,
       page,
@@ -296,53 +388,49 @@ export async function searchWords(params: SearchParams): Promise<{
         shortDefinition: s.definition,
         sourceLabel: s.source.name,
         contentOrigin: s.source.contentOrigin,
+        syllableCount:
+          s.word.attributes.find((a) => a.numericValue != null)?.numericValue ??
+          null,
       })),
     };
   }
 
   if ((mode === "SYNONYM" || mode === "ANTONYM") && q) {
     const relationType = mode === "SYNONYM" ? "SYNONYM" : "ANTONYM";
-    const relations = await prisma.lexicalRelation.findMany({
-      where: {
-        relationType,
-        OR: [
-          { sourceWord: { normalizedText: { contains: q } } },
-          { targetWord: { normalizedText: { contains: q } } },
-        ],
-        ...(params.source ? { source: { slug: params.source } } : {}),
-      },
-      include: {
-        sourceWord: {
-          include: {
-            senses: {
-              take: 1,
-              include: { partOfSpeech: true, source: true },
-            },
+    const wordConstraint: Prisma.WordWhereInput = syllable
+      ? { attributes: { some: syllable } }
+      : {};
+    const where: Prisma.LexicalRelationWhereInput = {
+      relationType,
+      OR: [
+        {
+          sourceWord: {
+            normalizedText: { contains: q },
+            ...wordConstraint,
           },
         },
-        targetWord: {
-          include: {
-            senses: {
-              take: 1,
-              include: { partOfSpeech: true, source: true },
-            },
+        {
+          targetWord: {
+            normalizedText: { contains: q },
+            ...wordConstraint,
           },
         },
-        source: true,
-      },
-      skip,
-      take: pageSize,
-    });
-    const total = await prisma.lexicalRelation.count({
-      where: {
-        relationType,
-        OR: [
-          { sourceWord: { normalizedText: { contains: q } } },
-          { targetWord: { normalizedText: { contains: q } } },
-        ],
-        ...(params.source ? { source: { slug: params.source } } : {}),
-      },
-    });
+      ],
+      ...(params.source ? { source: { slug: params.source } } : {}),
+    };
+    const [relations, total] = await Promise.all([
+      prisma.lexicalRelation.findMany({
+        where,
+        include: {
+          sourceWord: { include: wordInclude },
+          targetWord: { include: wordInclude },
+          source: true,
+        },
+        skip,
+        take: pageSize,
+      }),
+      prisma.lexicalRelation.count({ where }),
+    ]);
     return {
       total,
       page,
@@ -354,13 +442,9 @@ export async function searchWords(params: SearchParams): Promise<{
           ? r.sourceWord.displayText
           : r.targetWord.displayText;
         return {
-          word: word.displayText,
-          normalizedText: word.normalizedText,
-          matchType: mode,
+          ...mapWordResult(word, mode),
           matchedFrom,
           relationType,
-          partOfSpeech: word.senses[0]?.partOfSpeech?.name ?? null,
-          shortDefinition: word.senses[0]?.definition ?? null,
           sourceLabel: r.source.name,
           contentOrigin: r.source.contentOrigin,
         };
@@ -368,39 +452,22 @@ export async function searchWords(params: SearchParams): Promise<{
     };
   }
 
-  // WORD / ALL / spelling-only
-  const normalizedFilter = {
-    ...(spellingFilters.normalizedText ?? {}),
-    ...(q ? { contains: q } : {}),
-  };
-  const where = {
-    ...(Object.keys(normalizedFilter).length
-      ? { normalizedText: normalizedFilter }
-      : {}),
-    ...(params.partOfSpeech || params.source
-      ? {
-          senses: {
-            some: {
-              ...(params.partOfSpeech
-                ? { partOfSpeech: { code: params.partOfSpeech } }
-                : {}),
-              ...(params.source ? { source: { slug: params.source } } : {}),
-            },
-          },
-        }
-      : {}),
-  };
+  // WORD / ALL / spelling-only / syllable filters (distinct Word rows)
+  const where = buildWordWhere(params);
+  const matchType = hasSyllableConstraint(params)
+    ? "SYLLABLES"
+    : params.startsWith
+      ? "PREFIX"
+      : params.endsWith
+        ? "SUFFIX"
+        : params.contains
+          ? "CONTAINS"
+          : "WORD";
 
   const [words, total] = await Promise.all([
     prisma.word.findMany({
       where,
-      include: {
-        senses: {
-          take: 1,
-          include: { partOfSpeech: true, source: true },
-          orderBy: { sourceOrder: "asc" },
-        },
-      },
+      include: wordInclude,
       orderBy: { normalizedText: "asc" },
       skip,
       take: pageSize,
@@ -408,21 +475,7 @@ export async function searchWords(params: SearchParams): Promise<{
     prisma.word.count({ where }),
   ]);
 
-  let results: SearchResultItem[] = words.map((w) => ({
-    word: w.displayText,
-    normalizedText: w.normalizedText,
-    matchType: params.startsWith
-      ? "PREFIX"
-      : params.endsWith
-        ? "SUFFIX"
-        : params.contains
-          ? "CONTAINS"
-          : "WORD",
-    partOfSpeech: w.senses[0]?.partOfSpeech?.name ?? null,
-    shortDefinition: w.senses[0]?.definition ?? null,
-    sourceLabel: w.senses[0]?.source.name ?? null,
-    contentOrigin: w.senses[0]?.source.contentOrigin ?? null,
-  }));
+  let results: SearchResultItem[] = words.map((w) => mapWordResult(w, matchType));
 
   if (mode === "ALL" && q) {
     const assoc = await searchWords({

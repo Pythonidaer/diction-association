@@ -24,6 +24,12 @@ Its definitions were generated with DeepSeek-V3. That is acceptable only to prov
 
 Free-association norms are not dictionary senses. Mixing them into synonym tables would corrupt lexical meaning and obscure license/attribution differences (especially SWOW’s CC BY-NC-ND terms).
 
+## Why pronunciation stays separate
+
+CMUdict is registered as `SourceType.PRONUNCIATION`. Syllable counts are stored as `WordAttribute` rows with cmudict provenance. They must never be written onto `AssociationRelation`, and they must not overwrite another-open-dictionary `PRONUNCIATION` text attributes.
+
+Derived syllable integers are allowed only when they are a **deterministic, documented transform** of an imported pronunciation source (ARPAbet vowel-nucleus counting). Estimating syllables with an LLM, orthographic hyphenation, or other heuristics is forbidden. Unmatched words stay unavailable.
+
 ## Future WordNet / wordset data
 
 A later human-curated source may coexist. Prototype senses can be deprecated via `editorialStatus` without deleting association data. See `future-wordnet-migration.md`.

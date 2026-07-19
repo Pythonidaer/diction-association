@@ -22,7 +22,6 @@ from config.settings import (
     SWOW_ZIP_CANDIDATES,
     ensure_data_dirs,
 )
-
 logger = logging.getLogger(__name__)
 
 
@@ -258,7 +257,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Download pinned source datasets")
     parser.add_argument(
         "dataset",
-        choices=["dictionary", "swow", "all"],
+        choices=["dictionary", "swow", "cmudict", "all"],
         help="Which dataset to download",
     )
     args = parser.parse_args()
@@ -266,6 +265,10 @@ def main() -> None:
         download_another_open_dictionary()
     if args.dataset in {"swow", "all"}:
         download_swow_en18()
+    if args.dataset in {"cmudict", "all"}:
+        from sources.cmudict.download import download_cmudict
+
+        download_cmudict()
 
 
 if __name__ == "__main__":

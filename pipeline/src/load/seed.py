@@ -49,6 +49,57 @@ SOURCE_DEFS: list[dict[str, Any]] = [
             "without prior permission from the SWOW team."
         ),
     },
+    {
+        "name": "CMU Pronouncing Dictionary",
+        "slug": "cmudict",
+        "sourceType": "PRONUNCIATION",
+        "homepageUrl": "http://www.speech.cs.cmu.edu/cgi-bin/cmudict",
+        "repositoryUrl": "https://github.com/cmusphinx/cmudict",
+        "licenseName": "2-clause BSD (Carnegie Mellon University)",
+        "licenseUrl": "https://github.com/cmusphinx/cmudict/blob/master/LICENSE",
+        "attributionText": (
+            "The Carnegie Mellon Pronouncing Dictionary (CMUdict), Copyright (C) "
+            "1993-2015 Carnegie Mellon University. Redistributed under the "
+            "2-clause BSD license. Maintained by the CMU Speech Group "
+            "(https://github.com/cmusphinx/cmudict)."
+        ),
+        "contentOrigin": "HUMAN_CURATED",
+        "editorialStatus": "AUTHORITATIVE",
+        "notes": (
+            "North American English pronunciations in ARPAbet. CMUdict does not "
+            "ship an integer syllable field. This platform stores SYLLABLE_COUNT "
+            "WordAttribute values by deterministically counting ARPAbet vowel "
+            "nuclei that carry stress digits 0/1/2 (see pipeline "
+            "sources.cmudict.syllables). Alternate pronunciations "
+            "(HEADWORD vs HEADWORD(n)) are retained as separate sourceRecordId "
+            "rows. Coverage of multi-word and rare dictionary headwords is "
+            "incomplete; unmatched words remain without syllable attributes. "
+            "Does not overwrite another-open-dictionary PRONUNCIATION attributes."
+        ),
+    },
+    {
+        "name": "Human syllable review",
+        "slug": "human-syllable-review",
+        "sourceType": "PRONUNCIATION",
+        "homepageUrl": None,
+        "repositoryUrl": None,
+        "licenseName": "Internal human review (not an upstream dataset)",
+        "licenseUrl": None,
+        "attributionText": (
+            "Syllable counts approved in the local review queue "
+            "(data/review/syllable-decisions.json). Human-verified; not "
+            "LLM-generated lexical content."
+        ),
+        "contentOrigin": "HUMAN_CURATED",
+        "editorialStatus": "AUTHORITATIVE",
+        "notes": (
+            "Imports only decisions with status=approved and a positive "
+            "syllable count. sourceRecordId is the Word.normalizedText. "
+            "Notes from the review UI are recorded on the ImportBatch. "
+            "Coexists with cmudict SYLLABLE_COUNT rows; search matches any "
+            "variant/source."
+        ),
+    },
 ]
 
 

@@ -68,6 +68,8 @@ export type AssociationDirection = (typeof ASSOCIATION_DIRECTIONS)[number];
 export const SOURCE_SLUGS = {
   ANOTHER_OPEN_DICTIONARY: "another-open-dictionary",
   SWOW_EN18: "swow-en18",
+  CMUDICT: "cmudict",
+  HUMAN_SYLLABLE_REVIEW: "human-syllable-review",
 } as const;
 
 export interface MatchReason {

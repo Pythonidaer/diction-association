@@ -1,4 +1,9 @@
 import { prisma } from "@diction/database";
+import {
+  alternateSyllableCounts,
+  hasAlternatePronunciations,
+  selectPrimarySyllable,
+} from "./syllables";
 
 export async function getWordDetail(raw: string) {
   const normalized = decodeURIComponent(raw).trim().toLowerCase();
@@ -55,9 +60,11 @@ export async function getWordDetail(raw: string) {
     (a) => a.attributeType === "PRONUNCIATION",
   );
   const etymology = word.attributes.find((a) => a.attributeType === "ETYMOLOGY");
-  const syllable = word.attributes.find(
+  const syllableAttrs = word.attributes.filter(
     (a) => a.attributeType === "SYLLABLE_COUNT",
   );
+  const primarySyllable = selectPrimarySyllable(syllableAttrs);
+  const alternateCounts = alternateSyllableCounts(syllableAttrs, primarySyllable);
   const lemmas = word.attributes.filter((a) => a.attributeType === "LEMMA");
 
   const synonyms = word.lexicalRelationsFrom
@@ -105,6 +112,20 @@ export async function getWordDetail(raw: string) {
         ? "NONE_IN_SOURCE"
         : "SOURCE_NOT_IMPORTED";
 
+  const syllableVariants = [...syllableAttrs]
+    .sort((a, b) =>
+      (a.sourceRecordId ?? "").localeCompare(b.sourceRecordId ?? ""),
+    )
+    .map((a) => ({
+      sourceRecordId: a.sourceRecordId,
+      numericValue: a.numericValue,
+      sourceName: a.source.name,
+      sourceSlug: a.source.slug,
+      contentOrigin: a.source.contentOrigin,
+      licenseName: a.source.licenseName,
+      importBatchId: a.importBatchId,
+    }));
+
   return {
     word: {
       id: word.id,
@@ -132,7 +153,17 @@ export async function getWordDetail(raw: string) {
     attributes: {
       pronunciation: pronunciation?.textValue ?? null,
       etymology: etymology?.textValue ?? null,
-      syllableCount: syllable?.numericValue ?? null,
+      syllableCount: primarySyllable?.numericValue ?? null,
+      syllableSource: primarySyllable
+        ? {
+            name: primarySyllable.source?.name ?? "CMU Pronouncing Dictionary",
+            slug: primarySyllable.source?.slug ?? "cmudict",
+            sourceRecordId: primarySyllable.sourceRecordId,
+          }
+        : null,
+      hasAlternatePronunciations: hasAlternatePronunciations(syllableAttrs),
+      alternateSyllableCounts: alternateCounts,
+      syllableVariants,
       lemmas: lemmas.map((l) => l.textValue).filter(Boolean),
     },
     synonyms,
@@ -147,6 +178,14 @@ export async function getWordDetail(raw: string) {
         licenseName: s.source.licenseName,
         importBatchId: s.importBatchId,
         sourceRecordId: s.sourceRecordId,
+      })),
+      ...syllableVariants.map((a) => ({
+        kind: "syllable" as const,
+        sourceName: a.sourceName,
+        contentOrigin: a.contentOrigin,
+        licenseName: a.licenseName,
+        importBatchId: a.importBatchId,
+        sourceRecordId: a.sourceRecordId,
       })),
       ...associations.slice(0, 1).map((a) => ({
         kind: "association" as const,

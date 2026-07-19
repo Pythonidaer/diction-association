@@ -38,3 +38,27 @@
 - Raw SWOW files are gitignored under `data/raw/swow-en18/`.
 - Only tiny synthetic fixtures are committed under `pipeline/tests/fixtures/`.
 - Do not publish or redistribute SWOW extracts in this repository.
+
+## CMU Pronouncing Dictionary (cmudict)
+
+| Field | Value |
+|-------|-------|
+| Slug | `cmudict` |
+| Type | `PRONUNCIATION` |
+| Homepage | http://www.speech.cs.cmu.edu/cgi-bin/cmudict |
+| Repository | https://github.com/cmusphinx/cmudict |
+| Import file | `cmudict.dict` (pinned commit; see `data/raw/cmudict/download-meta.json`) |
+| License | **2-clause BSD** (Carnegie Mellon University) |
+| Content origin | `HUMAN_CURATED` |
+| Access | Raw GitHub download of the pinned commit; no registration |
+| Stored attributes | `SYLLABLE_COUNT` (derived); does not replace AOD `PRONUNCIATION` text |
+| Missing | Native integer syllable field (derived deterministically); full multi-word coverage |
+
+### Syllable derivation
+
+CMUdict does not directly provide syllable integers. Counts are derived by counting stress-marked ARPAbet vowel nuclei. See [cmudict-syllables.md](./cmudict-syllables.md).
+
+### License compliance in this repo
+
+- Raw CMUdict files are gitignored under `data/raw/cmudict/` (same policy as other raw datasets).
+- Attribution text is stored on the Source row; LICENSE is downloaded beside the dict for local verification.

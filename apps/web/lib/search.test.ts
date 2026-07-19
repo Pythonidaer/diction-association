@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { parseSearchParams } from "./search";
+import {
+  buildWordWhere,
+  hasSyllableConstraint,
+  parseSearchParams,
+  syllableAttributeFilter,
+} from "./search";
+import {
+  alternateSyllableCounts,
+  compareSyllableAttributes,
+  hasAlternatePronunciations,
+  selectPrimarySyllable,
+} from "./syllables";
 
 describe("parseSearchParams", () => {
   it("defaults mode and pagination", () => {
@@ -25,5 +36,173 @@ describe("parseSearchParams", () => {
   it("rejects unknown modes", () => {
     const parsed = parseSearchParams({ mode: "MAGIC" });
     expect(parsed.mode).toBe("WORD");
+  });
+
+  it("parses exact syllable filter", () => {
+    const parsed = parseSearchParams({ syllables: "3" });
+    expect(parsed.syllables).toBe(3);
+    expect(syllableAttributeFilter(parsed)).toEqual({
+      attributeType: "SYLLABLE_COUNT",
+      numericValue: 3,
+    });
+  });
+
+  it("parses minimum and maximum filters", () => {
+    const parsed = parseSearchParams({
+      syllablesMin: "2",
+      syllablesMax: "4",
+    });
+    expect(parsed.syllablesMin).toBe(2);
+    expect(parsed.syllablesMax).toBe(4);
+    expect(syllableAttributeFilter(parsed)).toEqual({
+      attributeType: "SYLLABLE_COUNT",
+      numericValue: { gte: 2, lte: 4 },
+    });
+  });
+
+  it("gives exact syllables precedence over range", () => {
+    const parsed = parseSearchParams({
+      syllables: "3",
+      syllablesMin: "2",
+      syllablesMax: "4",
+    });
+    expect(syllableAttributeFilter(parsed)).toEqual({
+      attributeType: "SYLLABLE_COUNT",
+      numericValue: 3,
+    });
+  });
+
+  it("invalidates contradictory ranges", () => {
+    const parsed = parseSearchParams({
+      syllablesMin: "5",
+      syllablesMax: "2",
+    });
+    expect(parsed.syllables).toBe(-1);
+    expect(hasSyllableConstraint(parsed)).toBe(true);
+  });
+
+  it("drops non-positive syllable params", () => {
+    const parsed = parseSearchParams({
+      syllables: "0",
+      syllablesMin: "-1",
+    });
+    expect(parsed.syllables).toBeUndefined();
+    expect(parsed.syllablesMin).toBeUndefined();
+  });
+});
+
+describe("buildWordWhere composition", () => {
+  it("combines syllable + part of speech", () => {
+    const where = buildWordWhere({
+      syllables: 3,
+      partOfSpeech: "n",
+    });
+    expect(where.attributes).toEqual({
+      some: { attributeType: "SYLLABLE_COUNT", numericValue: 3 },
+    });
+    expect(where.senses).toEqual({
+      some: { partOfSpeech: { code: "n" } },
+    });
+  });
+
+  it("combines syllable + prefix", () => {
+    const where = buildWordWhere({
+      syllables: 4,
+      startsWith: "anti",
+    });
+    expect(where.normalizedText).toEqual({ startsWith: "anti" });
+    expect(where.attributes).toBeTruthy();
+  });
+
+  it("combines dictionary source with independent syllable fact", () => {
+    const where = buildWordWhere({
+      syllables: 2,
+      partOfSpeech: "v",
+      source: "another-open-dictionary",
+    });
+    expect(where.senses).toEqual({
+      some: {
+        partOfSpeech: { code: "v" },
+        source: { slug: "another-open-dictionary" },
+      },
+    });
+    expect(where.attributes).toEqual({
+      some: { attributeType: "SYLLABLE_COUNT", numericValue: 2 },
+    });
+  });
+
+  it("range filter uses gte/lte", () => {
+    const where = buildWordWhere({
+      syllablesMin: 2,
+      syllablesMax: 4,
+    });
+    expect(where.attributes).toEqual({
+      some: {
+        attributeType: "SYLLABLE_COUNT",
+        numericValue: { gte: 2, lte: 4 },
+      },
+    });
+  });
+});
+
+describe("primary syllable display", () => {
+  const attrs = [
+    {
+      attributeType: "SYLLABLE_COUNT",
+      numericValue: 3,
+      sourceRecordId: "word(2)",
+    },
+    {
+      attributeType: "SYLLABLE_COUNT",
+      numericValue: 2,
+      sourceRecordId: "word",
+    },
+    {
+      attributeType: "SYLLABLE_COUNT",
+      numericValue: 4,
+      sourceRecordId: "word(3)",
+    },
+  ];
+
+  it("prefers unnumbered primary record", () => {
+    const primary = selectPrimarySyllable(attrs);
+    expect(primary?.sourceRecordId).toBe("word");
+    expect(primary?.numericValue).toBe(2);
+  });
+
+  it("falls back to lowest numbered variant", () => {
+    const primary = selectPrimarySyllable([
+      {
+        attributeType: "SYLLABLE_COUNT",
+        numericValue: 4,
+        sourceRecordId: "word(3)",
+      },
+      {
+        attributeType: "SYLLABLE_COUNT",
+        numericValue: 3,
+        sourceRecordId: "word(2)",
+      },
+    ]);
+    expect(primary?.sourceRecordId).toBe("word(2)");
+  });
+
+  it("reports alternate counts when they differ", () => {
+    const primary = selectPrimarySyllable(attrs);
+    expect(alternateSyllableCounts(attrs, primary)).toEqual([3, 4]);
+    expect(hasAlternatePronunciations(attrs)).toBe(true);
+  });
+
+  it("unavailable when no syllable attributes", () => {
+    expect(selectPrimarySyllable([])).toBeNull();
+    expect(hasAlternatePronunciations([])).toBe(false);
+  });
+
+  it("orders deterministically", () => {
+    const sorted = [...attrs].sort(compareSyllableAttributes);
+    expect(sorted.map((a) => a.sourceRecordId)).toEqual([
+      "word",
+      "word(2)",
+      "word(3)",
+    ]);
   });
 });

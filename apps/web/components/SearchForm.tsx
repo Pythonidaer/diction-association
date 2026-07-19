@@ -8,12 +8,20 @@ export function SearchForm({
     mode?: string;
     partOfSpeech?: string;
     syllables?: string;
+    syllablesMin?: string;
+    syllablesMax?: string;
     startsWith?: string;
     endsWith?: string;
     contains?: string;
     lemma?: string;
+    source?: string;
   };
 }) {
+  const rangeInvalid =
+    defaults?.syllablesMin &&
+    defaults?.syllablesMax &&
+    Number(defaults.syllablesMin) > Number(defaults.syllablesMax);
+
   return (
     <form className="panel stack" action="/search" method="get">
       <div className="form-grid">
@@ -48,13 +56,41 @@ export function SearchForm({
           />
         </label>
         <label>
-          Syllable count
+          Dictionary source slug
+          <input
+            name="source"
+            defaultValue={defaults?.source ?? ""}
+            placeholder="another-open-dictionary"
+          />
+        </label>
+        <label>
+          Exact syllables
           <input
             name="syllables"
             type="number"
             min={1}
             defaultValue={defaults?.syllables ?? ""}
-            placeholder="Unavailable in prototype dictionary"
+            placeholder="e.g. 3"
+          />
+        </label>
+        <label>
+          Min syllables
+          <input
+            name="syllablesMin"
+            type="number"
+            min={1}
+            defaultValue={defaults?.syllablesMin ?? ""}
+            placeholder="optional"
+          />
+        </label>
+        <label>
+          Max syllables
+          <input
+            name="syllablesMax"
+            type="number"
+            min={1}
+            defaultValue={defaults?.syllablesMax ?? ""}
+            placeholder="optional"
           />
         </label>
         <label>
@@ -90,14 +126,21 @@ export function SearchForm({
           />
         </label>
       </div>
+      {rangeInvalid ? (
+        <p className="warning" role="alert">
+          Min syllables cannot be greater than max syllables. Clear or fix the
+          range before searching.
+        </p>
+      ) : null}
       <p className="muted">
-        Dictionary search uses imported lexical data. Association search uses a
-        separate human-elicited dataset (SWOW-EN18). Spelling filters are string
-        patterns, not morphological analysis.
+        Syllable filters use CMUdict-derived counts (ARPAbet vowel nuclei) when
+        imported. A dictionary source filter selects senses; syllable facts may
+        still come from the separate cmudict pronunciation source. Unmatched
+        words have no syllable value — this app does not estimate them.
       </p>
       <div className="actions">
         <button type="submit">Search</button>
-        <a className="button secondary" href="/">
+        <a className="button secondary" href="/search">
           Clear filters
         </a>
       </div>

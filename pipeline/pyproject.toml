@@ -20,6 +20,8 @@ dev = [
 [project.scripts]
 diction-import-dictionary = "sources.another_open_dictionary.cli:main"
 diction-import-swow = "sources.swow_en18.cli:main"
+diction-import-cmudict = "sources.cmudict.cli:main"
+diction-import-human-syllables = "sources.human_syllable_review.cli:main"
 diction-download = "sources.download:main"
 
 [build-system]

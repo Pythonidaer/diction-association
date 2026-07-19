@@ -1,9 +1,12 @@
 import { prisma } from "@diction/database";
+import { syllableAttributeFilter } from "./search";
 
 export interface BrowseParams {
   letter?: string;
   partOfSpeech?: string;
   syllables?: number;
+  syllablesMin?: number;
+  syllablesMax?: number;
   source?: string;
   hasAssociations?: "yes" | "no";
   page?: number;
@@ -39,13 +42,9 @@ export async function browseWords(params: BrowseParams) {
       },
     };
   }
-  if (params.syllables != null && Number.isFinite(params.syllables)) {
-    where.attributes = {
-      some: {
-        attributeType: "SYLLABLE_COUNT",
-        numericValue: params.syllables,
-      },
-    };
+  const syllable = syllableAttributeFilter(params);
+  if (syllable) {
+    where.attributes = { some: syllable };
   }
   if (params.hasAssociations === "yes") {
     where.associationRelationsFrom = { some: {} };
@@ -61,6 +60,10 @@ export async function browseWords(params: BrowseParams) {
           take: 1,
           include: { partOfSpeech: true, source: true },
           orderBy: { sourceOrder: "asc" },
+        },
+        attributes: {
+          where: { attributeType: "SYLLABLE_COUNT" },
+          take: 4,
         },
         _count: { select: { associationRelationsFrom: true } },
       },
@@ -82,6 +85,8 @@ export async function browseWords(params: BrowseParams) {
       shortDefinition: w.senses[0]?.definition ?? null,
       sourceLabel: w.senses[0]?.source.name ?? null,
       associationCount: w._count.associationRelationsFrom,
+      syllableCount:
+        w.attributes.find((a) => a.numericValue != null)?.numericValue ?? null,
     })),
   };
 }

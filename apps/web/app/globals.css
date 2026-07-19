@@ -97,6 +97,40 @@ select:focus-visible {
   padding-bottom: 3rem;
 }
 
+.site-main.wide {
+  max-width: 72rem;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.data-table th,
+.data-table td {
+  text-align: left;
+  padding: 0.55rem 0.65rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.data-table th {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.data-table td .secondary {
+  padding: 0.35rem 0.65rem;
+  font-size: 0.85rem;
+}
+
 .site-footer {
   border-top: 1px solid var(--line);
   color: var(--muted);

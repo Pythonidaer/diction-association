@@ -122,11 +122,34 @@ export default async function WordPage({
                 ? detail.attributes.lemmas.join(", ")
                 : "Unavailable in prototype dictionary"}
             </dd>
-            <dt>Syllables</dt>
+            <dt>Pronunciation-derived syllables</dt>
             <dd>
-              {detail.attributes.syllableCount != null
-                ? detail.attributes.syllableCount
-                : "Unavailable in prototype dictionary"}
+              {detail.attributes.syllableCount != null ? (
+                <>
+                  {detail.attributes.syllableCount}
+                  {detail.attributes.syllableSource ? (
+                    <span className="muted">
+                      {" "}
+                      (from {detail.attributes.syllableSource.name}
+                      {detail.attributes.syllableSource.sourceRecordId
+                        ? `; record ${detail.attributes.syllableSource.sourceRecordId}`
+                        : ""}
+                      )
+                    </span>
+                  ) : null}
+                  {detail.attributes.hasAlternatePronunciations ? (
+                    <p className="muted">
+                      Alternate pronunciations available
+                      {detail.attributes.alternateSyllableCounts.length
+                        ? ` (other counts: ${detail.attributes.alternateSyllableCounts.join(", ")})`
+                        : ""}
+                      .
+                    </p>
+                  ) : null}
+                </>
+              ) : (
+                "Unavailable — no matching CMUdict pronunciation imported for this word"
+              )}
             </dd>
             <dt>Etymology</dt>
             <dd>{detail.attributes.etymology ?? "Unavailable"}</dd>

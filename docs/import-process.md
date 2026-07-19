@@ -26,6 +26,7 @@ pip install -e ".[dev]"
 # Download sources
 python -m sources.download dictionary
 python -m sources.download swow
+python -m sources.download cmudict
 # If SWOW auto-download fails, manually place strength.SWOW-EN.R123.csv in
 # ../data/raw/swow-en18/ after fetching the zip from the research page.
 
@@ -33,10 +34,17 @@ python -m sources.download swow
 python -m sources.another_open_dictionary.cli --download
 python -m sources.swow_en18.cli --download
 
+# CMUdict syllables (match existing Word rows only; dry-run first)
+python -m sources.cmudict.cli --download --dry-run
+python -m sources.cmudict.cli --download
+
 # Optional smoke imports
 python -m sources.another_open_dictionary.cli --limit 100
 python -m sources.swow_en18.cli --limit 1000
+python -m sources.cmudict.cli --limit 5000 --dry-run
 ```
+
+CMUdict import details and syllable algorithm: [cmudict-syllables.md](./cmudict-syllables.md).
 
 ## Determinism
 
